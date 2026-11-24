@@ -733,6 +733,44 @@ function summarise(res) {
  * sequence entry (20:5)"): it is js-yaml's, it is precise, and rewording it
  * would only make it harder to search for.
  */
+/**
+ * A template mystmd does not know.
+ *
+ * Asked for a template that is not in the registry, `myst build` stops at the
+ * registry and says
+ *
+ *   Error: Problem with template link
+ *   "https://api.mystmd.org/templates/tex/myst/elsarticle_myst": 404 Not Found
+ *
+ * and then -- this is the part that matters here -- exits 0. Nothing is
+ * written, so the export ended on "myst reported success but no .tex file was
+ * found", which is both wrong and unhelpful: it sends the reader to the output
+ * folder to look for a file that was never going to be written, and says
+ * nothing about the one thing to correct.
+ *
+ * The name is read from the link rather than from the frontmatter because the
+ * link is what myst actually resolved: the kind in it ("tex", "docx") is the
+ * one it looked under, which is worth showing when a PDF is built through a
+ * LaTeX export.
+ */
+const templateError = (res) => {
+  const text = `${res?.stdout ?? ""}\n${res?.stderr ?? ""}`;
+  const hit = /Problem with template link "([^"]+)":\s*([^\n]+)/.exec(text);
+  if (!hit) return null;
+  const [, link, reason] = hit;
+  // .../templates/<format>/<namespace>/<name>, so the format is three
+  // segments from the end and not the one just before the name, which is the
+  // namespace ("myst") and says nothing useful.
+  const parts = /\/templates\/([^/]+)\/([^/]+)\/([^/]+)\/?$/.exec(link);
+  return { link, reason: reason.trim(), kind: parts?.[1], name: parts?.[3] ?? link.split("/").filter(Boolean).pop() };
+};
+
+/** What to say about one. */
+const templateMessage = (tpl) =>
+  `myst does not know the ${tpl.kind ? tpl.kind + " " : ""}template "${tpl.name}" (${tpl.reason}), so it built nothing. ` +
+  `List the ones it has with \`myst templates list\` in a terminal, then correct the template: of the export entry ` +
+  `in the document's frontmatter.`;
+
 const configError = (res) => {
   const text = `${res?.stdout ?? ""}\n${res?.stderr ?? ""}`;
   // `$` is excluded from the path on purpose: node prints the source line it
@@ -772,6 +810,15 @@ function reportFailure(what, res) {
       "error",
       0,
     );
+    return;
+  }
+
+  // A template that does not exist: the one error whose remedy is a single
+  // word in the frontmatter, and which the generic summary renders as a bare
+  // URL and a status code.
+  const tpl = templateError(res);
+  if (tpl) {
+    showToast(templateMessage(tpl), "error", 0);
     return;
   }
 
@@ -1385,8 +1432,21 @@ async function runExport(tab, kind) {
   // Try the expected slug, then fall back to the newest file of that type.
   const out = await resolveExport(`${dir}/${EXPORT_DIR}`, OUTPUT_EXTENSIONS[buildKind] ?? [buildKind], slugify(stemOf(path)), builtAt);
   if (!out) {
+    // Exit code 0 is not a verdict: mystmd ends on 0 after refusing an unknown
+    // template, and probably after other things it decides are not fatal. What
+    // it printed is the only account of what happened, so it is read here as
+    // carefully as it is on a non-zero exit -- and written to the console in
+    // full, since a packaged build has no terminal to go back to.
+    console.error("[export] myst exited 0 but wrote nothing:", res?.stderr || res?.stdout);
+    const tpl = templateError(res);
+    if (tpl) {
+      showToast(templateMessage(tpl), "error", 0);
+      return;
+    }
+    const { detail } = summarise(res);
     showToast(
-      `myst reported success but no ${(OUTPUT_EXTENSIONS[buildKind] ?? [buildKind]).map((e) => "." + e).join(" or ")} file was found in ${EXPORT_DIR}.`,
+      `myst exited without an error but wrote no ${(OUTPUT_EXTENSIONS[buildKind] ?? [buildKind]).map((e) => "." + e).join(" or ")} file in ${EXPORT_DIR}` +
+        (detail ? `. It reported: ${detail}` : "."),
       "error",
       0,
     );
