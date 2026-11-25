@@ -12,10 +12,10 @@ import { getLineById } from "../markdown/markdownSourceMap.js";
  * Two things separate this from the continuous sync of the dual pane, and
  * only two. The anchors are the slides rather than every rendered line:
  * thirty of them instead of hundreds, read from the chunks the slide view
- * cuts the preview into, each taking the source line of the first element it
- * holds. And the alignment snaps instead of interpolating, there being
- * nothing meaningful between two slides -- a point halfway down a slide
- * corresponds to no particular line of its source.
+ * cuts the preview into, each taking the line its source begins on. And the
+ * alignment snaps instead of interpolating, there being nothing meaningful
+ * between two slides -- a point halfway down a slide corresponds to no
+ * particular line of its source.
  *
  * What it does is one rule read from both ends. Scrolling the slides puts the
  * source on the first slide boundary at or below the top of the pane -- the
@@ -40,7 +40,7 @@ function slidesOf(preview) {
 }
 
 /**
- * The source line a slide starts on.
+ * The first source line a slide renders anything from.
  *
  * The first element inside it that carries a line id, which the source map
  * put there -- a slide's own box has no line of its own.
@@ -51,6 +51,38 @@ function lineOfSlide(slide, lineMap) {
     if (line) return line;
   }
   return null;
+}
+
+/** A slide cut: three dashes or three pluses, and their fragment forms. */
+const CUT = /^(?:-{3,}|\+{3,})[ \t]*$/;
+
+/** A line between the cut and the first rendered one: blank, or a `%` comment. */
+const BETWEEN = /^(?:[ \t]*|[ \t]*%.*)$/;
+
+/**
+ * Where a slide begins in the source, rather than where it first shows.
+ *
+ * A slide's head renders nothing: the cut itself, and the `%` lines that
+ * configure the slide -- `% verticalAlign: center`, `% slide-vspace:`, a
+ * bookmark. Anchoring on the first element that carries a line id therefore
+ * put the source on the first line one can *see* on the slide, leaving its
+ * settings above the top of the pane -- which are precisely what one scrolls
+ * to a slide to edit.
+ *
+ * So the walk goes up from that first line over what renders nothing, and
+ * stops on the cut, which becomes the anchor. It stops at the first line that
+ * is neither, so it cannot wander into the slide above, and `floor` -- the
+ * previous slide's own first line -- bounds it in any case: a slide cut at a
+ * heading has no marker above it, and nothing should be stepped over to look
+ * for one that is not there.
+ */
+export function slideStart(doc, line, floor = 0) {
+  for (let n = line - 1; n > floor && n >= 1; n--) {
+    const text = doc.line(n).text;
+    if (CUT.test(text)) return n;
+    if (!BETWEEN.test(text)) break;
+  }
+  return line;
 }
 
 /**
@@ -166,15 +198,25 @@ export const syncScrollSlides = (text) =>
         const lineMap = text.lineMap;
         if (!preview || !scroller || !lineMap) return null;
 
-        const found = [];
+        // In two passes: the first lines in document order, then the cut
+        // above each one. The order is what bounds the walk -- a slide may
+        // not reach past the one before it -- so it has to be settled before
+        // any of them is moved up.
+        const seen = [];
         for (const slide of slidesOf(preview)) {
           const line = lineOfSlide(slide, lineMap);
-          if (!line) continue;
-          const editor = editorOffsetOf(this.view, line);
-          if (editor === null) continue;
-          found.push({ line, editor, preview: previewOffsetOf(preview, slide) });
+          if (line) seen.push({ line, slide });
         }
-        found.sort((a, b) => a.line - b.line);
+        seen.sort((a, b) => a.line - b.line);
+
+        const doc = this.view.state.doc;
+        const found = [];
+        seen.forEach(({ line, slide }, i) => {
+          const start = slideStart(doc, line, seen[i - 1]?.line ?? 0);
+          const editor = editorOffsetOf(this.view, start);
+          if (editor === null) return;
+          found.push({ line: start, editor, preview: previewOffsetOf(preview, slide) });
+        });
         this.anchorCache = found;
         this.anchorsAt = now;
         return found;
