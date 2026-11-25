@@ -37,6 +37,76 @@ import { gfm } from "turndown-plugin-gfm";
  * document says so plainly rather than pretending otherwise.
  */
 
+/**
+ * The TeX a rendered formula still carries.
+ *
+ * Every renderer keeps the source beside the rendering, and each in its own
+ * place: KaTeX and MathML in an `<annotation encoding="application/x-tex">`,
+ * MathJax 2 in a `<script type="math/tex">`. Taken from there, a formula
+ * comes back as the author wrote it. Taken from the rendering, as Turndown
+ * takes it, it comes back as the glyphs of the layout -- and twice over,
+ * since those renderers emit the visual form and an accessible one side by
+ * side.
+ */
+const texOf = (node) => {
+  if (node.nodeName === "SCRIPT") return node.textContent.trim();
+  const annotation = node.querySelector?.('annotation[encoding="application/x-tex"]');
+  if (annotation) return annotation.textContent.trim();
+  const script = node.querySelector?.('script[type^="math/tex"]');
+  return script ? script.textContent.trim() : null;
+};
+
+/** A node one of those renderers produced. */
+const isMath = (node) => {
+  if (node.nodeType !== 1) return false;
+  if (node.nodeName === "MJX-CONTAINER" || node.nodeName === "MATH") return true;
+  if (node.nodeName === "SCRIPT") return /^math\/tex/.test(node.getAttribute?.("type") ?? "");
+  // `mwe-math-element` is Wikipedia's wrapper, which holds the MathML and a
+  // fallback image; without it the image's alt text is what would be kept.
+  return /(^|\s)(katex|katex-display|MathJax|mwe-math-element)(\s|$)/.test(node.getAttribute?.("class") ?? "");
+};
+
+/** Set on its own line, rather than inside a sentence. */
+const isDisplayMath = (node) =>
+  /(^|\s)katex-display(\s|$)/.test(node.getAttribute?.("class") ?? "") ||
+  node.getAttribute?.("display") === "block" ||
+  /mode=display/.test(node.getAttribute?.("type") ?? "");
+
+/**
+ * Maths written as text, which Markdown escaping must not touch.
+ *
+ * Turndown escapes what Markdown would otherwise read as markup, and TeX is
+ * made of exactly those characters: `$a_1$` came back as `$a\_1$` and
+ * `\alpha` as `\\alpha`, which the preview then renders as a backslash and
+ * the word. The escaping is right everywhere else, so it is the maths that
+ * is taken out of its way rather than the escaping that is turned off.
+ */
+const MATH_TEXT = /\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$(?![\s$])[^$\n]*\$/g;
+
+/**
+ * Is a `$...$` run really TeX?
+ *
+ * "it costs $5 to $10" would otherwise be one span of maths. A formula short
+ * enough to hold none of `\ ^ _ { }` -- `$x$`, `$n$` -- has nothing in it for
+ * the escaping to spoil either, so requiring one of them costs nothing and
+ * keeps prices out. Display maths is not asked: `$$` and `\[` are written on
+ * purpose.
+ */
+const looksLikeTex = (run) => /[\\^_{}]/.test(run);
+
+/** Escape everything but the maths. */
+const escapeAroundMath = (base, self) => (string) => {
+  let out = "";
+  let last = 0;
+  for (const hit of string.matchAll(MATH_TEXT)) {
+    const run = hit[0];
+    if (run.startsWith("$") && !run.startsWith("$$") && !looksLikeTex(run)) continue;
+    out += base.call(self, string.slice(last, hit.index)) + run;
+    last = hit.index + run.length;
+  }
+  return out + base.call(self, string.slice(last));
+};
+
 /** Built once: the service is stateless between calls and not cheap to make. */
 let service = null;
 
@@ -76,6 +146,24 @@ function turndown() {
     filter: (node) => node.nodeName === "A" && /^\[\d+\]$/.test(node.textContent.trim()),
     replacement: (content) => content,
   });
+
+  // A rendered formula, given back as the TeX it was written as. The rule
+  // only takes a node whose source it can actually find, so a renderer that
+  // keeps none is left to the ordinary handling rather than silently emptied.
+  // What a rule returns is not escaped, which is the other half of the point.
+  service.addRule("math", {
+    filter: (node) => isMath(node) && texOf(node) !== null,
+    replacement: (_content, node) => {
+      const tex = texOf(node);
+      if (!tex) return "";
+      return isDisplayMath(node) ? `\n\n$$\n${tex}\n$$\n\n` : `$${tex}$`;
+    },
+  });
+
+  // Maths that arrives as text rather than as a rendering -- a plain-text
+  // page, a comment, a document that writes `$x_1$` and leaves it at that.
+  const base = TurndownService.prototype.escape;
+  service.escape = escapeAroundMath(base, service);
 
   return service;
 }
