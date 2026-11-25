@@ -288,7 +288,18 @@ export const titledAdmonitions = {
 
 const shared_option_spec = {
   alt: directiveOptions.unchanged,
-  height: directiveOptions.length_or_unitless,
+  // docutils takes a length only for `height`, where it takes a length or a
+  // percentage for `width` -- a restriction inherited from LaTeX, which has no
+  // way to say "a tenth of the page" for a box. CSS has, and the preview is
+  // CSS, so a percentage is accepted here and handed to the style like any
+  // other length (see markdownImageSize). Refused, it was dropped in silence:
+  // this directive reads its options raw, so an invalid one draws no error
+  // block, and `:height: 10%` simply did nothing.
+  //
+  // What it means is what CSS means by it, a share of the containing block's
+  // height, not a share of the image. mystmd follows docutils and may have a
+  // word to say about it on export.
+  height: directiveOptions.length_or_percentage_or_unitless,
   width: directiveOptions.length_or_percentage_or_unitless,
   scale: directiveOptions.percentage,
   target: directiveOptions.unchanged_required,

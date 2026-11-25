@@ -83,6 +83,16 @@ in it, with the placeholders mystmd defines:
 | `math` | Library, rewritten | Equation numbering, plus `:label:` and `:enumerated:` options |
 :::
 
+### Sizing an image
+
+`:width:` and `:height:` take a CSS length — `300px`, `4em`, and a percentage for the width — and both are honoured, on an `{image}` as on a `{figure}`.
+
+They are written into the element's own style rather than left as the `width` and `height` attributes markdown-it-docutils produces. An attribute is only a presentational hint, which any stylesheet rule outranks: the preview sets `img { max-width: 100%; height: auto }`, which is the right default for an image dropped into a document and which used to override both options outright. A height had no effect at all, in pixels as in percent, and a width was capped at the width of the column. A percentage is not a valid attribute value in HTML either — the attributes take a number of pixels — so it was written on the browser's indulgence.
+
+An explicit width is taken at its word and may exceed the column: `:width: 150%` makes an image half again as wide as the text, which is occasionally what a wide diagram needs.
+
+Give `:height:` an absolute unit — `120px`, `4em`, `30pt`. A percentage is no longer refused outright, docutils accepting one for `:width:` only, but it is not worth reaching for: a percentage height means what CSS means by it, a share of the height of the containing block, and the blocks a figure sits in are as tall as their contents, which makes the share either meaningless or circular. In practice it does nothing in the continuous preview and something in a deck, where the slide box gives the chain a definite height — and even there the share is taken from the figure's own height rather than the slide's, so `:height: 10%` lands on about a tenth of the image's natural size. That is the browser resolving a circular question its own way, not a rule to build on. To scale an image down proportionally, `:width:` is the option, and it takes a percentage happily.
+
 ### Admonitions
 
 The supported admonitions, or *call-out* are: `admonition`, and the ten kinds `attention`, `caution`, `danger`, `error`, `hint`, `important`, `note`, `seealso`, `tip`, `warning`.

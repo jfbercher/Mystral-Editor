@@ -68,6 +68,7 @@ import { numberHeadings, flattenToLineMap, annotateHeadingLines } from "./utils/
 import { nestHeadings } from "./extensions/trackHeadings";
 import markdownItHeadings from "./markdown/markdownHeadings";
 import markdownSlideBreaks from "./markdown/markdownSlideBreaks";
+import markdownImageSize from "./markdown/markdownImageSize";
 import { scanIndex, indexSignature, markdownIndexRole } from "./markdown/markdownIndex";
 import { collectFloatLists, floatListsSignature } from "./markdown/markdownFigureLists";
 import { readAbbreviations, abbreviationsSignature, markdownAbbreviations } from "./markdown/markdownAbbreviations";
@@ -396,6 +397,7 @@ export class TextManager {
         .use(markdownItMath, this.options.id.value)
         .use(markdownSourceMap)
         .use(markdownSlideBreaks)
+        .use(markdownImageSize)
         .use(markdownIndexRole)
         .use(markdownAbbreviations)
         // Definition lists, in the Pandoc spelling mystmd follows: a term on
