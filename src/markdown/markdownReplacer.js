@@ -374,9 +374,36 @@ export function stripMystComments(src) {
   return lines.join("\n");
 }
 
+/** The one comment `stripMystComments` renders rather than erases. */
+const VSPACE_LINE = /^<div class="myst-slide-vspace" style="margin-top:[^"]*"><\/div>$/;
+
 const mystComments = markdownIt => {
   markdownIt.core.ruler.before("block", "myst_comments", state => {
     state.src = stripMystComments(state.src);
+  });
+
+  // The vertical nudge is written as a `<div>`, and CommonMark reads a `<div>`
+  // as an HTML block that runs to the next blank line. Followed by one, that
+  // is a single line and all is well. Written straight above its paragraph --
+  // which is how one writes a setting for the text underneath -- the paragraph
+  // was swallowed into the raw HTML and handed through untouched: no
+  // citations, no roles, no emphasis, nothing parsed, and the author sees a
+  // blank line decide whether a citation resolves.
+  //
+  // The line is ours, written by stripMystComments and recognisable as such,
+  // so it is claimed here before html_block and consumed on its own. It stays
+  // an html_block token -- that is what renders it raw, and what carries the
+  // line id -- only one that ends where it began.
+  markdownIt.block.ruler.before("html_block", "myst_slide_vspace", (state, startLine, _endLine, silent) => {
+    const start = state.bMarks[startLine] + state.tShift[startLine];
+    const line = state.src.slice(start, state.eMarks[startLine]);
+    if (!VSPACE_LINE.test(line)) return false;
+    if (silent) return true;
+    const token = state.push("html_block", "", 0);
+    token.map = [startLine, startLine + 1];
+    token.content = line + "\n";
+    state.line = startLine + 1;
+    return true;
   });
 };
 
