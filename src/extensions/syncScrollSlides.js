@@ -77,6 +77,15 @@ const BETWEEN = /^(?:[ \t]*|[ \t]*%.*)$/;
  * for one that is not there.
  */
 export function slideStart(doc, line, floor = 0) {
+  // A line the document no longer has. Line ids come from the last render,
+  // and an undo can shorten the document well before the preview is rebuilt:
+  // a deck of thirty slides collapsing to one leaves anchors pointing a
+  // hundred lines past the end. `editorOffsetOf` says so by returning null
+  // and the anchor is dropped -- but it is reached only after this walk, so
+  // the walk must not read the document on trust. Returning the line
+  // unchanged hands it straight to that check.
+  if (line < 1 || line > doc.lines) return line;
+
   for (let n = line - 1; n > floor && n >= 1; n--) {
     const text = doc.line(n).text;
     if (CUT.test(text)) return n;
