@@ -138,7 +138,14 @@ export function markdownItFootnoteDefs(md) {
   });
 }
 
-export function renderFootnotesSection(footnoteMap, md) {
+/** A title is plain text from a configuration file; it must not become markup. */
+const escapeHtml = (str) =>
+  String(str).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/**
+ * @param {string} [title] the heading, "" for none; see `sectionTitles`.
+ */
+export function renderFootnotesSection(footnoteMap, md, title = "Footnotes") {
   if (footnoteMap.size === 0) return "";
 
   const items = [...footnoteMap.entries()]
@@ -155,5 +162,12 @@ export function renderFootnotesSection(footnoteMap, md) {
     })
     .join("\n");
 
-  return `<hr class="footnotes-sep"><section class="footnotes"><ol class="footnotes-list">${items}</ol></section>`;
+  // A heading, as the bibliography has one: both sections are appended to the
+  // document rather than written in it, and a list of notes arriving after a
+  // rule with nothing to name it reads as a continuation of the last section.
+  // Raw HTML in a generated chunk, so -- again like the bibliography -- it is
+  // not scanned for numbering and does not enter the table of contents, which
+  // lists what the author wrote.
+  const heading = title ? `<h3>${escapeHtml(title)}</h3>` : "";
+  return `<hr class="footnotes-sep"><section class="footnotes">${heading}<ol class="footnotes-list">${items}</ol></section>`;
 }

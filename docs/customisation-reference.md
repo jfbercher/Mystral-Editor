@@ -83,6 +83,33 @@ Some keys are still taken by the system, the browser or another application befo
 ---
 
 (spellcheck)=
+## `sectionTitles` — naming the generated sections
+
+The notes collected from `[^label]` definitions and the bibliography built from the cited keys are appended after the last block of the document. They are generated rather than written, so their headings cannot be typed in the document, and until they could be named they were English whatever the document was.
+
+```json
+"sectionTitles": {
+  "footnotes": "Footnotes",
+  "bibliography": "Bibliography"
+}
+```
+
+A document overrides either of them from its own frontmatter, with a key of the same name — which is what a document in another language needs:
+
+```yaml
+---
+sectionTitles:
+  footnotes: Notes
+  bibliography: Références
+---
+```
+
+The document has the last word, then `config.json`, then the built-in English — the order `slides:` and `shortCaptions` already follow. mystmd reports the key as one it does not know and ignores it, which is exactly what it is: nothing in an export depends on it.
+
+An empty string is an answer rather than a missing one and drops the heading, which is what a document wants when it writes its own above a `[bibliography]` marker.
+
+Both headings are raw HTML in a generated block, so neither is numbered by the heading numbering nor listed in the table of contents, which shows what the author wrote.
+
 ## `docsUrl` — where the Documentation view points
 
 ```json

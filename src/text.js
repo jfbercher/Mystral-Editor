@@ -61,7 +61,7 @@ import { criticMarkup } from "./markdown/markdownCriticMarkup";
 import { markdownFrontmatter } from "./markdown/markdownFrontmatter";
 import markdownItMath from "./markdown/markdownMath";
 import { scanTargets, getSectionLabelsSignature, getNumberedSignature } from "./markdown/scanTargets";
-import { effectiveFrontmatter, extendsCache } from "./markdown/frontmatterUtils";
+import { effectiveFrontmatter, extendsCache, sectionTitles } from "./markdown/frontmatterUtils";
 import { declareDocumentKernel, readKernelspec, kernelTagFor } from "./markdown/engineChoice.js";
 import { updateMathMacros, getMacrosSignature } from "./markdown/markdownMath";
 import { numberHeadings, flattenToLineMap, annotateHeadingLines } from "./utils/headingNumbering";
@@ -901,6 +901,11 @@ export class TextManager {
     //
     //const refsKindLabel = getKindLabel(fm)
     const { kindLabel, numberingEnabled } = getNumberingConfig(fm);
+    // The headings of the generated sections -- notes and bibliography. Read
+    // here, with the rest of what the frontmatter governs, and carried in the
+    // render environment like kindLabel: the bibliography is also rendered
+    // from a `[bibliography]` marker, which sees nothing but that environment.
+    const generatedTitles = sectionTitles(fm);
 
     // Which Python namespace this document's code cells run in.
     // `python: isolated` means one namespace per document, so it is keyed by the
@@ -1150,6 +1155,7 @@ export class TextManager {
     this.citationTemplate = citationTemplate;
     this.kindLabel = kindLabel;
     this.numberingEnabled = numberingEnabled;
+    this.sectionTitles = generatedTitles;
     this.bibArray = getBibEntries(this.options.id.value); //getBibEntries: () => getBibEntries(options.id.value)
 
 
@@ -1241,6 +1247,7 @@ export class TextManager {
                       citationTemplate,
                       kindLabel,
                       numberingEnabled,
+                      sectionTitles: generatedTitles,
                       refDefs,
                       pythonSpace,
                       pythonSpaceLabel,
@@ -1314,8 +1321,12 @@ export class TextManager {
       if (timing_debug) console.log("splitAndRender:", (performance.now() - _t6).toFixed(2), "ms");
 
     if (footnoteMap.size > 0) {
-      const footnotesHash = `footnotes-${footnotesSignature}`;
-      const footnotesHtml = chunkLookup[footnotesHash]?.html || renderFootnotesSection(footnoteMap, this.md.value);
+      // The title is part of the key: these two chunks are cached by their
+      // content, and a title changed in the frontmatter changes neither the
+      // notes nor the citations, so the cache would have handed back the
+      // section with its old heading.
+      const footnotesHash = `footnotes-${footnotesSignature}\0${generatedTitles.footnotes}`;
+      const footnotesHtml = chunkLookup[footnotesHash]?.html || renderFootnotesSection(footnoteMap, this.md.value, generatedTitles.footnotes);
       const lastChunk = realChunks[realChunks.length - 1];
       realChunks.push({
         text: "",
@@ -1331,8 +1342,8 @@ export class TextManager {
     if (citeMap.size > 0) {
       const alreadyPlaced = realChunks.some((c) => c.html.includes('class="bibliography"'));
       if (!alreadyPlaced) {
-        const bibHash = `bibliography-${citationsSignature}\0${bibSignature}`;
-        const bibHtml = chunkLookup[bibHash]?.html || renderBibliographySection(citeMap, citationStyle, citationTemplate, this.md.value);
+        const bibHash = `bibliography-${citationsSignature}\0${bibSignature}\0${generatedTitles.bibliography}`;
+        const bibHtml = chunkLookup[bibHash]?.html || renderBibliographySection(citeMap, citationStyle, citationTemplate, this.md.value, generatedTitles.bibliography);
         const lastChunk = realChunks[realChunks.length - 1];
         realChunks.push({
           text: "",

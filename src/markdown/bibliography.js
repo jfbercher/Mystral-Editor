@@ -407,7 +407,7 @@ export function markdownItBibliographyMarker(md) {
     if (silent) return true;
 
     const token = state.push("html_block", "", 0);
-    token.content = renderBibliographySection(state.env.citeMap, state.env.citationStyle, state.env.citationTemplate, md);
+    token.content = renderBibliographySection(state.env.citeMap, state.env.citationStyle, state.env.citationTemplate, md, state.env.sectionTitles?.bibliography);
     token.map = [startLine, startLine + 1];
     state.env.bibliographyMarkerFound = true;
 
@@ -418,7 +418,14 @@ export function markdownItBibliographyMarker(md) {
 
 // --- Rendu de la section bibliographie ---
 
-export function renderBibliographySection(citeMap, style, template, md) {
+/** A title is plain text from a configuration file; it must not become markup. */
+const escapeHtml = (str) =>
+  String(str).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/**
+ * @param {string} [title] the heading, "" for none; see `sectionTitles`.
+ */
+export function renderBibliographySection(citeMap, style, template, md, title = "Bibliography") {
   if (!citeMap || citeMap.size === 0) return "";
 
   const entries = [...citeMap.entries()].filter(([, info]) => info.entry);
@@ -441,7 +448,8 @@ export function renderBibliographySection(citeMap, style, template, md) {
     })
     .join("\n");
 
-  return `<hr class="bib-sep"><section class="bibliography"><h3>Bibliography</h3><ol class="bib-list">${items}</ol></section>`;
+  const heading = title ? `<h3>${escapeHtml(title)}</h3>` : "";
+  return `<hr class="bib-sep"><section class="bibliography">${heading}<ol class="bib-list">${items}</ol></section>`;
 }
 
 // -- Role ------------

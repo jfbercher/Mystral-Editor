@@ -1,5 +1,6 @@
 import { load as yamlLoad } from "js-yaml";
 import { readTextRelative, currentFileDir, isTauri } from "../utils/local_utils/fs.js";
+import { config } from "../config.js";
 
 /**
  * YAML files read for the frontmatter, keyed by the path as written -- the
@@ -334,6 +335,35 @@ export function documentFrontmatter(fullText) {
  * frontmatter of its own still inherits its project's macros, numbering,
  * bibliography and exports.
  */
+/** Built in, when neither the document nor config.json says otherwise. */
+const SECTION_TITLES = { footnotes: "Footnotes", bibliography: "Bibliography" };
+
+/**
+ * The headings of the sections the editor appends to a document.
+ *
+ * The notes and the bibliography are collected and rendered after the last
+ * chunk, so their heading is not a line anyone can type: it has to be named
+ * somewhere. The document's own frontmatter has the last word, then
+ * config.json, then the built-in English -- the order `slides:` and
+ * `shortCaptions` already use, and for the same reason: a setting belongs to
+ * the document when the document cares, and to the editor otherwise.
+ *
+ * An empty string is an answer rather than a missing one: it drops the
+ * heading, which is what a document wants when it writes its own above a
+ * `[bibliography]` marker.
+ */
+export function sectionTitles(frontmatter) {
+  const sources = [frontmatter?.sectionTitles, config?.sectionTitles, SECTION_TITLES];
+  const pick = (name) => {
+    for (const source of sources) {
+      const value = source?.[name];
+      if (typeof value === "string") return value.trim();
+    }
+    return SECTION_TITLES[name];
+  };
+  return { footnotes: pick("footnotes"), bibliography: pick("bibliography") };
+}
+
 export function effectiveFrontmatter(fullText) {
   return extractFrontmatter(fullText)?.frontmatter ?? projectFrontmatter();
 }

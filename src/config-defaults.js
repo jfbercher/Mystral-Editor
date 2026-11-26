@@ -145,6 +145,28 @@ export const DEFAULT_CONFIG = {
   // browser, which is the way out in that case.
   docsUrl: "https://mystral-editor.readthedocs.io/en/latest/",
 
+  // The headings of the two sections the editor appends to a document: the
+  // notes collected from `[^label]` definitions, and the bibliography built
+  // from the cited keys. Both sections are generated rather than written, so
+  // their heading cannot be typed in the document -- hence this.
+  //
+  // A document overrides either of them from its own frontmatter, with a key
+  // of the same name, which is what a document in another language needs:
+  //
+  //     sectionTitles:
+  //       footnotes: Notes
+  //       bibliography: Références
+  //
+  // mystmd reports it as a key it does not know and ignores it, which is
+  // exactly what it is -- nothing in an export depends on it.
+  //
+  // An empty string drops the heading, for a document that would rather write
+  // its own above a `[bibliography]` marker.
+  sectionTitles: {
+    footnotes: "Footnotes",
+    bibliography: "Bibliography",
+  },
+
   // Keyboard shortcuts  
   shortcuts: {
     // Save
