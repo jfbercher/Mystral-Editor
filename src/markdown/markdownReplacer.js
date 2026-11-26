@@ -363,7 +363,7 @@ export function stripMystComments(src) {
     // mean two mechanisms.
     //
     // Checked before the three-plus case, which would otherwise match it.
-    if (/^[ \t]*\+{4,}[ \t]*$/.test(line)) lines[i] = "----";
+    if (/^[ \t]*\+{4,}[ \t]*$/.test(line)) lines[i] = ""; //lines[i] = "----";
     // Cell separations from an ipynb conversion, and -- in slide mode -- the
     // marker that opens a slide. Erased rather than rendered: the cut is read
     // from the source, so nothing is needed here, and a visible rule across
