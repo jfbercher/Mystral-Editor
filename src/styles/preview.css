@@ -71,7 +71,19 @@
   content: "Table " attr(data-number) ": ";
 }
 
-figure > figcaption > p:first-child {
+/* The number is a ::before on the figcaption, so the caption's own first
+   paragraph has to flow after it rather than open a line of its own.
+
+   `[data-number]` is here for weight, not for selection -- the ::before below
+   needs it, this does not. MdStyles opens on `p { display: block }`, which in
+   the preview pane reads as `.hash p`, one class, and loses to the three
+   elements here. The inline preview interpolates the same MdStyles inside
+   `.cm-inline-rendered-md`, so there the very same declaration reads as
+   `.hash .cm-inline-rendered-md p` -- two classes, which wins, and the
+   caption went back to a block with the number alone on the line above it.
+   The attribute puts this rule at two classes as well, where the three
+   elements decide. */
+figure > figcaption[data-number] > p:first-child {
   display: inline;
 }
  figure > figcaption[data-number]::before {
