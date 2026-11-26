@@ -69,6 +69,7 @@ import { nestHeadings } from "./extensions/trackHeadings";
 import markdownItHeadings from "./markdown/markdownHeadings";
 import markdownSlideBreaks from "./markdown/markdownSlideBreaks";
 import markdownImageSize from "./markdown/markdownImageSize";
+import { splitSectionForSlides, slideGeometryKey } from "./markdown/generatedSectionSplit";
 import { scanIndex, indexSignature, markdownIndexRole } from "./markdown/markdownIndex";
 import { collectFloatLists, floatListsSignature } from "./markdown/markdownFigureLists";
 import { readAbbreviations, abbreviationsSignature, markdownAbbreviations } from "./markdown/markdownAbbreviations";
@@ -1320,40 +1321,58 @@ export class TextManager {
       if (timing_debug) console.log(`chunks: ${realChunks.length}, hits: ${cacheHits}, render: ${renderMs.toFixed(0)}ms, sanitize: ${sanitizeMs.toFixed(0)}ms`);
       if (timing_debug) console.log("splitAndRender:", (performance.now() - _t6).toFixed(2), "ms");
 
-    if (footnoteMap.size > 0) {
-      // The title is part of the key: these two chunks are cached by their
-      // content, and a title changed in the frontmatter changes neither the
-      // notes nor the citations, so the cache would have handed back the
-      // section with its old heading.
-      const footnotesHash = `footnotes-${footnotesSignature}\0${generatedTitles.footnotes}`;
-      const footnotesHtml = chunkLookup[footnotesHash]?.html || renderFootnotesSection(footnoteMap, this.md.value, generatedTitles.footnotes);
-      const lastChunk = realChunks[realChunks.length - 1];
-      realChunks.push({
-        text: "",
-        hash: footnotesHash,
-        id: realChunks.length,
-        html: footnotesHtml,
-        oldId: chunkLookup[footnotesHash]?.oldId,
-        startLine: (lastChunk?.endLine ?? 0) + 1,
-        endLine: (lastChunk?.endLine ?? 0) + 1,
+    // The notes and the bibliography, appended after the last block of the
+    // document. In a deck they are spread over as many slides as they need:
+    // see `splitSectionForSlides`, which measures rather than counts. The
+    // measurement is memoised on the key below -- what the section says, what
+    // it is called, and the geometry it is laid out in -- so a keystroke
+    // elsewhere in the document costs nothing.
+    // Whether the deck declares a header and a footer, which the splitter needs
+    // before the slide view has furnished anything.
+    const furniture = {
+      header: Boolean(this.slideSettings?.header),
+      footer: Boolean(this.slideSettings?.footer),
+    };
+    const geometry = slideMode ? slideGeometryKey(this.preview.value, furniture) : "";
+    const pushGenerated = (base, render) => {
+      const key = `${base}\0${geometry}`;
+      let pieces = this._generatedSplit?.[base]?.key === key ? this._generatedSplit[base].pieces : null;
+      if (!pieces) {
+        const html = render();
+        pieces = slideMode ? splitSectionForSlides(html, this.preview.value, furniture) : [html];
+        this._generatedSplit = { ...(this._generatedSplit ?? {}), [base]: { key, pieces } };
+      }
+      pieces.forEach((html, i) => {
+        // The title is part of the key: these chunks are cached by their
+        // content, and a title changed in the frontmatter changes neither the
+        // notes nor the citations, so the cache would have handed back the
+        // section with its old heading.
+        const hash = `${key}\0${i}`;
+        const lastChunk = realChunks[realChunks.length - 1];
+        realChunks.push({
+          text: "",
+          hash,
+          id: realChunks.length,
+          html,
+          oldId: chunkLookup[hash]?.oldId,
+          startLine: (lastChunk?.endLine ?? 0) + 1,
+          endLine: (lastChunk?.endLine ?? 0) + 1,
+        });
       });
+    };
+
+    if (footnoteMap.size > 0) {
+      pushGenerated(`footnotes-${footnotesSignature}\0${generatedTitles.footnotes}`, () =>
+        renderFootnotesSection(footnoteMap, this.md.value, generatedTitles.footnotes),
+      );
     }
 
     if (citeMap.size > 0) {
       const alreadyPlaced = realChunks.some((c) => c.html.includes('class="bibliography"'));
       if (!alreadyPlaced) {
-        const bibHash = `bibliography-${citationsSignature}\0${bibSignature}\0${generatedTitles.bibliography}`;
-        const bibHtml = chunkLookup[bibHash]?.html || renderBibliographySection(citeMap, citationStyle, citationTemplate, this.md.value, generatedTitles.bibliography);
-        const lastChunk = realChunks[realChunks.length - 1];
-        realChunks.push({
-          text: "",
-          hash: bibHash,
-          id: realChunks.length,
-          html: bibHtml,
-          oldId: chunkLookup[bibHash]?.oldId,
-          startLine: (lastChunk?.endLine ?? 0) + 1,
-          endLine: (lastChunk?.endLine ?? 0) + 1,
-        });
+        pushGenerated(`bibliography-${citationsSignature}\0${bibSignature}\0${generatedTitles.bibliography}`, () =>
+          renderBibliographySection(citeMap, citationStyle, citationTemplate, this.md.value, generatedTitles.bibliography),
+        );
       }
     }
 

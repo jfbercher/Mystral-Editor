@@ -65,6 +65,17 @@ A document written before any of this can be cut without touching it: `slides.cu
 
 ## The view
 
+### Notes and bibliography
+
+The notes collected from `[^label]` definitions and the bibliography built from the cited keys are appended after the last block of the document. In a deck they would make one very tall slide, and there is nothing to be done about it in the source: there is no heading to cut at and no text to write a `+++` into, since the section does not exist until it is rendered.
+
+So a deck spreads them over as many slides as they need, and does it by measuring rather than by counting. Counting would be the obvious thing and is the wrong one: on a default slide the usable height is 622 pixels and the entries of a bibliography run from 36 to 182 — one line to five. A fixed number of entries per slide, set for the short ones, overflows on the long ones; set for the long ones, it leaves half a slide empty.
+
+The section is therefore laid out once in a box that is a slide in every respect — same stylesheet, same geometry, same type — each entry is measured where it will be shown, and the entries are packed into slides greedily. The title and the rule above it go on the first of them only: a heading repeated on three slides reads as three sections. Numbering carries across, and a note longer than a whole slide takes a slide of its own rather than being cut in two mid-sentence — the view marks it as overflowing, as it marks any other slide that does not fit.
+
+The measurement is redone when the section changes or when the geometry does — a different slide size, type size or margin, or a header and footer appearing — and at no other time, so typing in the document costs nothing.
+
+
 The **Slides** button — or `Mod-Shift-m`, which `shortcuts.modeSlides` can change — puts the cut document in the preview pane, beside the source. The slides follow one another vertically and scroll like a document, so the rhythm of the deck is visible at a glance and the source stays under the author's eyes.
 
 The two panes scroll together, by the slide. Moving the deck puts the source on the first slide seen whole — the one at the top of the pane, or the next one when that one is cut — and moving the source puts the deck on the slide the first visible line belongs to. What is brought to the top of the source pane is where the slide *begins*: its cut, the `---` or `+++` that opens it, or its heading when the deck cuts at headings. A slide's head renders nothing — the cut itself, and the `%` lines that configure the slide — and those lines are the ones most often worth editing, so anchoring on the first line one can see on the slide would have left them just above the top of the pane. It is one rule read from both ends, and the granularity is the slide: scrolling the deck slowly moves the source in steps rather than gliding, there being no line of source halfway down a slide to glide to. Unlike the dual pane, this needs no setting and has none: in slide preparation, reading the source of the slide in front of you is what the two panes are for. Whichever pane the hand is on holds the sync for a fifth of a second, so the correction one pane makes to the other is never read back as a scroll — without which the two would walk each other down the deck.
