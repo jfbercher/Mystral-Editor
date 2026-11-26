@@ -1476,12 +1476,12 @@ async function runExport(tab, kind) {
     const wanted = `${core === "index" && slug !== "index" ? slug : core}.pdf`;
     const pdf = await publishPdf(built, `${dir}/${EXPORT_DIR}`, wanted === baseName(built) ? null : wanted);
     const pdfShown = pdf.startsWith(`${dir}/`) ? pdf.slice(dir.length + 1) : baseName(pdf);
-    showToast(`Exported to ${pdfShown}`, "success", 6000);
+    exportedToast(`Exported to ${pdfShown}`, true);
     await openExported(pdf);
     return;
   }
 
-  showToast(`Exported to ${shown}`, "success", 6000);
+  exportedToast(`Exported to ${shown}`, kind !== "tex");
 
   // Open the result in whatever the system uses for it. Not for .tex, which is
   // usually an intermediate the user processes further rather than reads.
@@ -2002,6 +2002,29 @@ async function reportLatexFailure(dir, file, res, startedAt = 0) {
   );
 }
 
+/**
+ * What an export says when it is done.
+ *
+ * An export that opens its result hands the screen to a browser or a PDF
+ * viewer within the same breath, and a toast that fades after six seconds
+ * fades behind that window: the one line saying where the file went, and how
+ * many images it carries, is read by nobody. So when the result is about to be
+ * opened, the message waits instead -- it is still there on the way back to
+ * the editor, which is when there is someone to read it.
+ *
+ * Waiting is the whole of it: a zero duration already gives the toast its
+ * dismiss cross and the Escape key. There is no button, because there is
+ * nothing left to decide -- the file was written and opened before the message
+ * appeared, so a button could only mean "I have read this", which the cross
+ * says just as well.
+ *
+ * An export that opens nothing -- a `.tex`, which is usually an intermediate
+ * -- keeps the ordinary message that goes away on its own.
+ */
+function exportedToast(message, opens) {
+  return showToast(message, "success", opens ? 0 : 6000);
+}
+
 /** Hand a produced file to the system's default application. */
 async function openExported(path) {
   try {
@@ -2281,12 +2304,16 @@ export async function exportHtml(tab) {
   const theme = root.host?.dataset?.theme || document.getElementById("myst-css-namespace")?.dataset?.theme || "lightTheme";
   const title = stemOf(path);
 
+  // Same as the deck: the page carries its images instead of pointing at the
+  // document's folder through an address only this application understands.
+  const images = await inlineAssetImages(previewHtmlFor(tab, preview));
+
   const html =
     `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<title>${title.replace(/[<&]/g, (m) => (m === "<" ? "&lt;" : "&amp;"))}</title>\n` +
     `<style>\n${css}\n</style>\n</head>\n<body>\n` +
-    `<div id="myst-css-namespace" data-theme="${theme}">\n${previewHtmlFor(tab, preview)}\n</div>\n` +
+    `<div id="myst-css-namespace" data-theme="${theme}">\n${images.html}\n</div>\n` +
     `</body>\n</html>\n`;
 
   try {
@@ -2295,7 +2322,7 @@ export async function exportHtml(tab) {
     await mkdir(dir, { recursive: true }).catch(() => {});
     const name = `${slugify(title)}.html`;
     await writeTextFile(`${dir}/${name}`, html);
-    showToast(`Exported to ${EXPORT_DIR}/${name}`, "success", 6000);
+    exportedToast(`Exported to ${EXPORT_DIR}/${name}.${imageNote(images, html.length)}`, true);
     await openExported(`${dir}/${name}`);
   } catch (err) {
     console.error("[export] HTML export failed:", err);
@@ -2895,6 +2922,108 @@ function slidesMaterial(tab, preview) {
   return { css, theme, clone, settings, w: settings?.width ?? 1280, h: settings?.height ?? 720 };
 }
 
+/**
+ * Images, inlined, so that an exported page stands on its own.
+ *
+ * Inside the application an image is shown through Tauri's asset protocol:
+ * `<img src="asset://localhost//Users/.../figure.png">`. That address means
+ * something to the application's own webview and nothing at all to a browser,
+ * so an exported page opened by hand showed a column of broken images -- and
+ * the path it carried was the document's folder, not the export folder it had
+ * just been written to, which is the same thing said twice: the file was
+ * pointing at where the image lives rather than carrying it.
+ *
+ * The bytes are read and written into the page as data URIs. One file, which
+ * is the point of exporting a deck: it is sent to someone, or opened on
+ * another machine, and a folder of images beside it is one thing to forget.
+ * The cost is size, and a deck of photographs makes a large page -- the toast
+ * says how large, so a surprise is at least an informed one.
+ *
+ * An address that is already a data URI, or that points at the web, is left
+ * alone. One that cannot be read leaves its image as it was, and is counted:
+ * a page with one broken image and a line saying which is better than a page
+ * that quietly drops it.
+ */
+const IMAGE_MIME = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  webp: "image/webp",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+};
+
+/** The file an asset address names, or null when it names something else. */
+function localPathOf(src) {
+  const prefixes = [/^asset:\/\/localhost\//i, /^https:\/\/asset\.localhost\//i, /^file:\/\/\/?/i];
+  for (const prefix of prefixes) {
+    if (!prefix.test(src)) continue;
+    let rest = src.replace(prefix, "").split("?")[0].split("#")[0];
+    try {
+      rest = decodeURIComponent(rest);
+    } catch {
+      // A path that is not valid percent-encoding is taken as written.
+    }
+    // `convertFileSrc` keeps the leading slash of a POSIX path, which is why
+    // the address holds two of them; a Windows path begins with its drive.
+    return /^[a-zA-Z]:/.test(rest) ? rest : `/${rest.replace(/^\/+/, "")}`;
+  }
+  return null;
+}
+
+/** btoa over bytes, in chunks: spreading a large array overflows the stack. */
+function base64Of(bytes) {
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  return btoa(binary);
+}
+
+async function inlineAssetImages(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const images = [...doc.querySelectorAll("img[src]")].filter((img) => localPathOf(img.getAttribute("src")));
+  if (images.length === 0) return { html, inlined: 0, failed: [] };
+
+  const { readFile } = await import("@tauri-apps/plugin-fs");
+  const cache = new Map();
+  const failed = [];
+  let inlined = 0;
+
+  for (const img of images) {
+    const file = localPathOf(img.getAttribute("src"));
+    if (!cache.has(file)) {
+      try {
+        const bytes = await readFile(file);
+        const ext = file.split(".").pop()?.toLowerCase();
+        cache.set(file, `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${base64Of(bytes)}`);
+      } catch (err) {
+        console.warn("[export] image not read:", file, err);
+        cache.set(file, null);
+      }
+    }
+    const uri = cache.get(file);
+    if (uri) {
+      img.setAttribute("src", uri);
+      inlined++;
+    } else if (!failed.includes(file)) {
+      failed.push(file);
+    }
+  }
+
+  return { html: doc.body.innerHTML, inlined, failed };
+}
+
+/** What to add to the toast about the images, if anything. */
+const imageNote = ({ inlined, failed }, bytes) => {
+  const size = bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} kB`;
+  const head = inlined ? ` ${inlined} image${inlined === 1 ? "" : "s"} included, ${size} in all.` : "";
+  const bad = failed.length ? ` ${failed.length} could not be read: ${failed.map((f) => baseName(f)).join(", ")}.` : "";
+  return head + bad;
+};
+
 /** The deck is open and rendered, or a message saying which of the two is not. */
 function slidesReady(preview) {
   if (!preview) {
@@ -3001,12 +3130,15 @@ export async function exportSlides(tab) {
     `.slide-frozen-code { margin: 0; padding: 0.6em 0.9em; overflow: auto; font-family: ui-monospace, monospace;\n` +
     `  font-size: 0.75em; line-height: 1.35; background: rgba(127,127,127,0.09); border-radius: 4px; white-space: pre-wrap; }\n`;
 
+  // The deck travels, so it carries its images rather than pointing at them.
+  const images = await inlineAssetImages(clone.outerHTML);
+
   const html =
     `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<title>${title.replace(/[<&]/g, (m) => (m === "<" ? "&lt;" : "&amp;"))}</title>\n` +
     `<style>\n${css}\n${extra}\n</style>\n</head>\n<body>\n` +
-    `<div id="myst-css-namespace" data-theme="${theme}">\n${clone.outerHTML}\n</div>\n` +
+    `<div id="myst-css-namespace" data-theme="${theme}">\n${images.html}\n</div>\n` +
     `<script>${SLIDES_EXPORT_JS}<\/script>\n` +
     `</body>\n</html>\n`;
 
@@ -3016,7 +3148,7 @@ export async function exportSlides(tab) {
     await mkdir(dir, { recursive: true }).catch(() => {});
     const name = `${slugify(title)}-slides.html`;
     await writeTextFile(`${dir}/${name}`, html);
-    showToast(`Exported to ${EXPORT_DIR}/${name}`, "success", 6000);
+    exportedToast(`Exported to ${EXPORT_DIR}/${name}.${imageNote(images, html.length)}`, true);
     await openExported(`${dir}/${name}`);
   } catch (err) {
     console.error("[export] slides export failed:", err);
