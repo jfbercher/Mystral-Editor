@@ -765,6 +765,13 @@ export function attachSlideView(preview, getSettings = () => null) {
     // Leave the audience's slide under the author's eyes rather than wherever
     // the pane happened to be scrolled before.
     slides()[slide]?.scrollIntoView({ block: "start" });
+    // And the source with it. The two panes are kept in step while the deck is
+    // being prepared, but not while it is being shown: everything but the
+    // current slide is hidden, so the preview has no height to speak of and
+    // the sync reads it as the end of the document -- which is where the
+    // source was found on coming back. The slide that was on screen is
+    // announced instead, and the sync puts the source on its first line.
+    preview.dispatchEvent(new CustomEvent("mystral-slides-exit", { detail: { index: slide } }));
   };
 
   const onKey = (ev) => {

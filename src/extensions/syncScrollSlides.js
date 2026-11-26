@@ -128,6 +128,11 @@ export const syncScrollSlides = (text) =>
         this.owner = null;
         this.ownedUntil = 0;
         this.frame = 0;
+        this.exitFrame = 0;
+        // Set while a presentation is being left: the panes must stop
+        // answering each other until the source has been put on the slide
+        // that was showing. See `toSlide`.
+        this.pinned = false;
         this.anchorCache = null;
         this.anchorsAt = 0;
 
@@ -141,6 +146,7 @@ export const syncScrollSlides = (text) =>
         this.onPreviewScroll = () => this.schedule("preview");
         this.onEditorGesture = () => this.claim("editor");
         this.onPreviewGesture = () => this.claim("preview");
+        this.onSlidesExit = (ev) => this.toSlide(ev?.detail?.index);
 
         this.scroller = null;
         this.preview = null;
@@ -155,6 +161,72 @@ export const syncScrollSlides = (text) =>
           slides: this.anchors()?.length ?? 0,
           last: this.last ?? null,
         });
+      }
+
+      /**
+       * Put the source on one slide, whatever either pane was showing.
+       *
+       * Called when a presentation ends: the slide the audience was left on is
+       * the one the author wants to edit, and neither pane's scroll position
+       * says where that is.
+       *
+       * Two things make this harder than reading an anchor, and the first
+       * attempt fell into both. The presentation is usually fullscreen, and
+       * leaving it is asynchronous -- `exitFullscreen` has not taken effect
+       * when `stopPresenting` returns, so a measurement taken there answers
+       * for a layout that is about to be thrown away. And the slide view
+       * scrolls the preview to the slide just before announcing it, so the
+       * preview's scroll event arrives *after* this handler and asks the sync
+       * to move the source again, from measurements taken while one slide in
+       * thirty was showing. Which is why the source came back anywhere, and
+       * mostly at the end.
+       *
+       * So the sync is pinned -- the panes stop answering each other -- and
+       * the alignment waits for a frame where the document is out of
+       * fullscreen and the editor has a height again, giving up after two
+       * seconds rather than waiting for ever. Only then are the anchors
+       * measured, and only the editor's offset is used, which owes nothing to
+       * the preview's layout. The editor then claims the sync, so the preview
+       * follows it rather than correcting it.
+       */
+      toSlide(index) {
+        if (!Number.isInteger(index) || index < 0) return;
+        if (this.exitFrame) cancelAnimationFrame(this.exitFrame);
+        this.pinned = true;
+        const deadline = performance.now() + 2000;
+
+        const attempt = () => {
+          this.exitFrame = 0;
+          const scroller = this.attachEditor();
+          const ready = scroller && scroller.clientHeight > 0 && !document.fullscreenElement;
+          if (!ready && performance.now() < deadline) {
+            this.exitFrame = requestAnimationFrame(attempt);
+            return;
+          }
+          this.pinned = false;
+          if (!scroller) return;
+
+          this.anchorCache = null;
+          const anchors = this.anchors();
+          if (!anchors?.length) return;
+          // By element rather than by position: a slide whose source line
+          // cannot be resolved has no anchor at all, so the n-th anchor is not
+          // always the n-th slide. The index is kept as a fallback.
+          const el = this.preview ? slidesOf(this.preview)[index] : null;
+          const anchor = anchors.find((a) => a.slide === el) ?? anchors[index];
+          if (!anchor) return;
+
+          this.claim("editor");
+          scroller.scrollTop = Math.max(0, anchor.editor);
+          // And the preview on the same slide. The slide view scrolled it
+          // already, but from inside a presentation it was still fullscreen;
+          // this is measured on the pane as it now is. The editor holds the
+          // sync, so the scroll this causes is not read back as a gesture.
+          if (this.preview) this.preview.scrollTop = Math.max(0, anchor.preview);
+          this.last = { who: "exit", line: anchor.line, to: scroller.scrollTop };
+        };
+
+        this.exitFrame = requestAnimationFrame(attempt);
       }
 
       attach(el, onScroll, onGesture) {
@@ -183,9 +255,15 @@ export const syncScrollSlides = (text) =>
       attachPreview() {
         const preview = text.preview.peek();
         if (preview === this.preview) return preview;
-        if (this.preview) this.detach(this.preview, this.onPreviewScroll, this.onPreviewGesture);
+        if (this.preview) {
+          this.detach(this.preview, this.onPreviewScroll, this.onPreviewGesture);
+          this.preview.removeEventListener("mystral-slides-exit", this.onSlidesExit);
+        }
         this.preview = preview;
-        if (preview) this.attach(preview, this.onPreviewScroll, this.onPreviewGesture);
+        if (preview) {
+          this.attach(preview, this.onPreviewScroll, this.onPreviewGesture);
+          preview.addEventListener("mystral-slides-exit", this.onSlidesExit);
+        }
         return preview;
       }
 
@@ -224,7 +302,7 @@ export const syncScrollSlides = (text) =>
           const start = slideStart(doc, line, seen[i - 1]?.line ?? 0);
           const editor = editorOffsetOf(this.view, start);
           if (editor === null) return;
-          found.push({ line: start, editor, preview: previewOffsetOf(preview, slide) });
+          found.push({ line: start, editor, preview: previewOffsetOf(preview, slide), slide });
         });
         this.anchorCache = found;
         this.anchorsAt = now;
@@ -232,6 +310,9 @@ export const syncScrollSlides = (text) =>
       }
 
       schedule(who) {
+        // While a presentation is being left, neither pane is in a state to
+        // say anything useful about the other; `toSlide` has the last word.
+        if (this.pinned) return;
         if (!this.mine(who)) return;
         this.claim(who);
         if (this.frame) return;
@@ -242,6 +323,7 @@ export const syncScrollSlides = (text) =>
       }
 
       align(who) {
+        if (this.pinned) return;
         const anchors = this.anchors();
         if (!anchors?.length) return;
         const preview = this.preview;
@@ -266,8 +348,12 @@ export const syncScrollSlides = (text) =>
 
       destroy() {
         if (this.frame) cancelAnimationFrame(this.frame);
+        if (this.exitFrame) cancelAnimationFrame(this.exitFrame);
         if (this.scroller) this.detach(this.scroller, this.onEditorScroll, this.onEditorGesture);
-        if (this.preview) this.detach(this.preview, this.onPreviewScroll, this.onPreviewGesture);
+        if (this.preview) {
+          this.detach(this.preview, this.onPreviewScroll, this.onPreviewGesture);
+          this.preview.removeEventListener("mystral-slides-exit", this.onSlidesExit);
+        }
         if (globalThis.mystralSlideSync) delete globalThis.mystralSlideSync;
       }
     },
