@@ -148,24 +148,36 @@ function cssValue(property, value) {
 /**
  * A header or footer template with its placeholders filled.
  *
- * `{n}`, `{total}` and `{section}`. A template that mentions `{section}` on a
- * slide that has none renders *nothing at all*, rather than leaving the
- * punctuation around it stranded -- "Fourier analysis — 3/12" is wanted, and
- * " — 3/12" is not. The rule is coarse and it is predictable, which is worth
- * more here than cleverness about dangling separators.
+ * `{n}`, `{total}`, `{section}` and `{subsection}`. A template that mentions
+ * one of the last two on a slide that has none renders *nothing at all*,
+ * rather than leaving the punctuation around it stranded -- "Fourier analysis
+ * — 3/12" is wanted, and " — 3/12" is not. The rule is coarse and it is
+ * predictable, which is worth more here than cleverness about dangling
+ * separators.
+ *
+ * It applies per part, not per line, and that is the way out of its
+ * coarseness: a line is three templates filled one by one, so
+ * `{section} | | {subsection}` keeps the section at the left end on the
+ * slides that open a part, and only the right end goes quiet until the first
+ * sub-heading. Written as one part -- `{section} — {subsection}` -- the whole
+ * of it waits for both.
  */
-function fillTemplate(tpl, n, total, section) {
+function fillTemplate(tpl, n, total, labels) {
   const text = String(tpl ?? "");
   if (!text) return "";
+  const section = labels?.section ?? "";
+  const subsection = labels?.subsection ?? "";
   if (text.includes("{section}") && !section) return "";
+  if (text.includes("{subsection}") && !subsection) return "";
   return text
     .replace(/\{n\}/g, String(n))
     .replace(/\{total\}/g, String(total))
-    .replace(/\{section\}/g, String(section ?? ""));
+    .replace(/\{subsection\}/g, subsection)
+    .replace(/\{section\}/g, section);
 }
 
 /**
- * The section each slide belongs to, by its position in the deck.
+ * The section and sub-section each slide belongs to, by its position.
  *
  * "Section" is the heading the slides are cut at -- so with
  * `cutAtHeading: 2`, every `##` opens one and the slides that follow belong
@@ -174,21 +186,34 @@ function fillTemplate(tpl, n, total, section) {
  * are written at, and the alternative, taking the `h1`, would name the
  * document on every slide, which says nothing.
  *
+ * The sub-section is the level immediately below, and nothing deeper: at the
+ * granularity of a deck, a fourth-level heading is a point inside a slide
+ * rather than a division of the lecture. A new section clears it, since a
+ * sub-section belongs to the section that opened it -- unless the same slide
+ * carries both, which is how a part and its first topic start together.
+ *
  * Read from the rendered slides rather than from the source, because that is
  * where this pass already is -- and a heading pulled in by an `{include}`
  * counts, as it should.
  */
 function sectionsOf(slides, cutAtHeading) {
   const level = Math.max(1, Math.min(6, Number(cutAtHeading) || 2));
-  const selector = Array.from({ length: level }, (_, i) => `h${i + 1}`).join(",");
+  const sectionSel = Array.from({ length: level }, (_, i) => `h${i + 1}`).join(",");
+  const subSel = level < 6 ? `h${level + 1}` : null;
   const out = [];
-  let current = "";
+  let section = "";
+  let subsection = "";
   for (const el of slides) {
     // A heading inside the slide opens its section: the slide carrying the
     // title belongs to the section it opens, not to the one before it.
-    const heading = el.querySelector(selector);
-    if (heading) current = headingLabel(heading);
-    out.push(current);
+    const heading = el.querySelector(sectionSel);
+    if (heading) {
+      section = headingLabel(heading);
+      subsection = "";
+    }
+    const sub = subSel ? el.querySelector(subSel) : null;
+    if (sub) subsection = headingLabel(sub);
+    out.push({ section, subsection });
   }
   return out;
 }
@@ -274,7 +299,7 @@ function fillLine(el, parts) {
  * writes only when the value differs, because this runs inside the pass a
  * mutation observer triggers, and a pass that always wrote would wake itself.
  */
-function furnish(el, index, total, s, section) {
+function furnish(el, index, total, s, labels) {
   // A slide may say otherwise for itself, in the commented block under its
   // marker; the renderer put that on the element. An empty string is an
   // answer -- it is how a title slide asks for no header -- so what counts is
@@ -282,8 +307,8 @@ function furnish(el, index, total, s, section) {
   const own = (key, fallback) => (el.dataset[key] === undefined ? fallback : el.dataset[key]);
   // Header and footer are the same thing: a line in two parts, the left one
   // text and the right one a template. The page number may sit in either, and
-  // {section} in any of the four.
-  const fill = (tpl) => fillTemplate(tpl, index, total, section);
+  // {section} or {subsection} in any of the four.
+  const fill = (tpl) => fillTemplate(tpl, index, total, labels);
   const headerTpl = own("slideHeader", s.header);
   const footerTpl = own("slideFooter", s.footer);
   const headerParts = lineParts(headerTpl, fill);

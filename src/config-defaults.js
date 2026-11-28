@@ -349,9 +349,13 @@ export const DEFAULT_CONFIG = {
     // no room, so `Course | | {n}` puts the title at one end and the number
     // at the other, and `| {section} |` centres a section title on its own.
     //
-    // Three placeholders are replaced: `{n}`, `{total}` and `{section}`.
-    // A part that mentions `{section}` is left out entirely on a slide that
-    // has no section, rather than leaving its punctuation stranded. Writing
+    // Four placeholders are replaced: `{n}`, `{total}`, `{section}` and
+    // `{subsection}` -- the heading the deck is cut at, and the one
+    // immediately below it. A part that mentions either is left out entirely
+    // on a slide that has none, rather than leaving its punctuation
+    // stranded; since each part is filled on its own, `{section} | |
+    // {subsection}` keeps the section at the left end and lets only the
+    // right end go quiet. Writing
     // `{n}` anywhere takes the number out of the badge in the corner, so it
     // cannot be shown twice. A literal pipe is written `\\|`.
     //

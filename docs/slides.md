@@ -141,12 +141,17 @@ Three placeholders are replaced in any of the four:
 | `{n}` | the slide's number |
 | `{total}` | how many slides there are |
 | `{section}` | the title of the section the slide belongs to |
+| `{subsection}` | the title of the sub-section, one heading level below |
 
 A section is the heading the deck is cut at — with `cutAtHeading: 2`, every `##` opens one, and the slides that follow belong to it until the next. A deck cut by markers alone declares no such level, and level 2 is then assumed: it is where a lecture's parts are usually written, and taking the `h1` instead would name the document on every slide, which says nothing.
 
+A sub-section is the level immediately below, and nothing deeper: with `cutAtHeading: 2`, every `###` opens one. A fourth-level heading is a point inside a slide rather than a division of the lecture, so it names nothing here. A new section clears the sub-section, a sub-section belonging to the section that opened it — unless the same slide carries both, which is how a part and its first topic start together.
+
 Writing `{n}` anywhere takes the number out of the badge in the corner, so it cannot be shown twice; leave it out and the badge stays as it was.
 
-A part that mentions `{section}` shows **nothing at all** on a slide that has no section yet — the title slide, usually. That is deliberate: `Fourier analysis — 3/12` is wanted and ` — 3/12` is not, and dropping the line is more predictable than guessing which punctuation to tidy away.
+A part that mentions `{section}` or `{subsection}` shows **nothing at all** on a slide that has none — the title slide, or every slide before the first `###`. That is deliberate: `Fourier analysis — 3/12` is wanted and ` — 3/12` is not, and dropping the part is more predictable than guessing which punctuation to tidy away.
+
+The rule applies to each part, not to the whole line, which is the way out of its coarseness. `{section} | | {subsection}` keeps the section at the left end on the slides that open a part, and only the right end stays quiet until the first sub-heading; written as a single part, `{section} — {subsection}`, the whole of it waits for both.
 
 ```yaml
 slides:
