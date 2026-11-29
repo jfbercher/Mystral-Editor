@@ -744,8 +744,22 @@ aside[class="admonition"] {
     list-style: none;
   }
 
+  /* Centred as a block, read as a paragraph.
+     Centring the text centres every line, which is right for a caption of
+     a few words and wrong as soon as it runs to two lines: a ragged centred
+     paragraph is read line by line rather than as a sentence. The box is
+     therefore made as wide as its content and no wider, up to the width of
+     the figure, and centred by its margins -- so a short caption still sits
+     under the middle of the image, while a long one fills the width and is
+     read from the left like any other text.
+     Written here rather than in preview.css on purpose: MdStyles is nested
+     one level deeper inside the inline preview, where a rule of its own would
+     have to outweigh this one in both places. */
   figcaption {
-    text-align: center;
+    text-align: left;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
     margin-top: 12px;
   }
 
