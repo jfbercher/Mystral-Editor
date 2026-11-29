@@ -2781,7 +2781,7 @@ const SLIDES_EXPORT_JS = `
   });
   if (!slides.length) return;
 
-  var i = 0, f = 0;
+  var i = 0, f = 0, flash = 0;
   var W = parseFloat(pane.style.getPropertyValue("--slide-w")) || 1280;
   var H = parseFloat(pane.style.getPropertyValue("--slide-h")) || 720;
 
@@ -2804,6 +2804,7 @@ const SLIDES_EXPORT_JS = `
       }
     }
     if (location.hash !== "#" + (i + 1)) history.replaceState(null, "", "#" + (i + 1));
+    if (typeof hidePopup === "function") hidePopup();
   }
 
   function go(d) {
@@ -2826,6 +2827,163 @@ const SLIDES_EXPORT_JS = `
     else if (k === "Home") { ev.preventDefault(); i = 0; f = 0; show(); }
     else if (k === "End") { ev.preventDefault(); i = slides.length - 1; f = frags(slides[i]); show(); }
     else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+  });
+
+  // The hover preview the editor shows, rebuilt from the file itself.
+  //
+  // In the editor it is resolved from the document's model, which an export
+  // does not carry -- but it does not need to: a note and a bibliography
+  // entry are both in this very page, on their own slide, and the marker
+  // already carries the id of what it points at, in its data-preview. So the
+  // preview is the target's own content, which is the same thing the editor
+  // shows and cannot drift from it.
+  //
+  // Appended to the body rather than into the deck, because a slide is scaled
+  // by a transform to fit the window: inside it the popup would be scaled too
+  // and would be placed in the slide's coordinates rather than the screen's.
+  // It carries the pane's own classes, without which the stylesheet -- which
+  // is written for what is inside the preview -- would not reach it.
+  var popup = document.createElement("div");
+  popup.className = "myst-preview-popup";
+  popup.style.position = "fixed";
+  popup.style.display = "none";
+  popup.style.zIndex = "2147483100";
+
+  //
+  // The pane's classes, minus the ones that are hooks rather than styles.
+  // "presenting" is how a deck covers the window -- fixed at the top left of
+  // the viewport, the full size of the screen. Copied onto the wrapper, it
+  // made the wrapper that overlay: the text was drawn across the middle of
+  // the screen while the popup itself, left with nothing in the flow to
+  // measure, collapsed to an empty bubble. One class, three symptoms. The
+  // editor's own popup learned this already; the list is its own.
+  var PANE_HOOKS = ["myst-preview", "presenting", "measuring-slides", "panorama"];
+  var popupBody = document.createElement("div");
+  // A doubled backslash: this script is a template literal, where a lone
+  // \\s is not a regular expression escape but an unknown string escape, and
+  // becomes a bare "s". The class list would have been split on every letter
+  // s -- which the tests did not catch, having read the template's source
+  // rather than what it produces.
+  popupBody.className = pane.className
+    .split(/\\s+/)
+    .filter(function (c) { return c && PANE_HOOKS.indexOf(c) < 0; })
+    .join(" ");
+  // And the deck's own measurements, cancelled: a slide box inside a popup is
+  // a slide box all the same.
+  popupBody.style.cssText =
+    "height:auto;max-height:none;width:auto;max-width:none;overflow:visible;" +
+    "border:0;box-shadow:none;padding:0;border-radius:0;" +
+    "--slide-w:auto;--slide-h:auto;--slide-scale:1;--slide-padding:0;--slide-font:inherit";
+  popup.appendChild(popupBody);
+  document.body.appendChild(popup);
+
+  var popupTimer = 0, popupHide = 0;
+
+  function hidePopup() {
+    clearTimeout(popupTimer);
+    clearTimeout(popupHide);
+    popup.style.display = "none";
+  }
+
+  // A projected deck is read from the back of a room, so a note shown beside a
+  // slide is set in the slide's own type rather than a document's. What a
+  // letter actually measures on screen is the deck's type size times the scale
+  // the pane is fitted at, both read from the pane -- the popup is a sibling
+  // of it and inherits nothing. The bounds follow in em, a 400-pixel box
+  // beside 28-point text holding about three words; and a height at last,
+  // with a scrollbar, a long note having nothing to stop it running off the
+  // bottom of the screen.
+  function sizePopup() {
+    var cs = getComputedStyle(pane);
+    var font = parseFloat(cs.getPropertyValue("--slide-font")) || 28;
+    var scale = parseFloat(cs.getPropertyValue("--slide-scale")) || 1;
+    popup.style.fontSize = (Math.round(font * scale * 100) / 100) + "px";
+    popup.style.maxWidth = "min(32em, 90vw)";
+    popup.style.maxHeight = "70vh";
+    popup.style.overflow = "auto";
+  }
+
+  function placePopup(el) {
+    sizePopup();
+    // Measured where it will be read: laid out first, hidden, then moved.
+    popup.style.display = "block";
+    popup.style.visibility = "hidden";
+    popup.style.left = "0px";
+    popup.style.top = "0px";
+    var box = popup.getBoundingClientRect();
+    var rect = el.getBoundingClientRect();
+    var left = Math.max(8, Math.min(rect.left, window.innerWidth - box.width - 8));
+    // Above the marker, and below it when there is no room above.
+    var top = rect.top - box.height - 10;
+    if (top < 8) top = rect.bottom + 10;
+    popup.style.left = left + "px";
+    popup.style.top = top + "px";
+    popup.style.visibility = "";
+  }
+
+  pane.addEventListener("mouseover", function (ev) {
+    var el = ev.target.closest && ev.target.closest("[data-preview]");
+    if (!el) return;
+    clearTimeout(popupTimer);
+    clearTimeout(popupHide);
+    popupTimer = setTimeout(function () {
+      var target = document.getElementById(el.getAttribute("data-preview"));
+      if (!target) return;
+      var copy = target.cloneNode(true);
+      // The arrow back to the marker means nothing in a box beside it.
+      var backs = copy.querySelectorAll(".footnote-backref, .citation-backref");
+      for (var k = 0; k < backs.length; k++) backs[k].parentNode.removeChild(backs[k]);
+      popupBody.innerHTML = copy.innerHTML;
+      placePopup(el);
+    }, 250);
+  });
+
+  pane.addEventListener("mouseout", function (ev) {
+    var el = ev.target.closest && ev.target.closest("[data-preview]");
+    if (!el) return;
+    // Moving into the box, or between two parts of the marker, is not
+    // leaving: a long note is scrollable and has to be reachable.
+    if (ev.relatedTarget && (popup.contains(ev.relatedTarget) || el.contains(ev.relatedTarget))) return;
+    clearTimeout(popupTimer);
+    popupHide = setTimeout(hidePopup, 120);
+  });
+
+  popup.addEventListener("mouseover", function () { clearTimeout(popupHide); });
+  popup.addEventListener("mouseleave", function () { popupHide = setTimeout(hidePopup, 120); });
+
+  // A link inside the deck: a footnote marker, the backref under a note, a
+  // citation, a cross-reference. The browser follows it perfectly well and
+  // nothing happens, because the target sits in a slide the stylesheet is
+  // hiding -- one slide shows at a time. So the link is read here and turned
+  // into a move: find what it points at, find the slide that holds it, and go
+  // there with every fragment revealed, or a note hidden behind a break would
+  // be jumped to and still not be on screen.
+  //
+  // Only for a target inside the deck. Anything else -- a link to a site, or
+  // to an id this file does not have -- is left to the browser.
+  pane.addEventListener("click", function (ev) {
+    var link = ev.target.closest && ev.target.closest('a[href^="#"]');
+    if (!link) return;
+    var id = link.getAttribute("href").slice(1);
+    try { id = decodeURIComponent(id); } catch (e) { /* taken as written */ }
+    if (!id) return;
+    var target = document.getElementById(id);
+    if (!target) return;
+    var chunk = target.closest("html-chunk");
+    var idx = slides.indexOf(chunk);
+    if (idx < 0) return;
+    ev.preventDefault();
+    pane.dataset.slideDir = idx >= i ? "next" : "prev";
+    i = idx;
+    f = frags(slides[i]);
+    show();
+    // Say where one has landed: a slide of twenty notes is not a place where
+    // the eye finds the right line on its own. The mark takes itself off.
+    if (flash) clearTimeout(flash);
+    var previous = pane.querySelector("[data-slide-flash]");
+    if (previous) previous.removeAttribute("data-slide-flash");
+    target.setAttribute("data-slide-flash", "1");
+    flash = setTimeout(function () { target.removeAttribute("data-slide-flash"); }, 1600);
   });
 
   pane.addEventListener("click", function (ev) {
@@ -3128,7 +3286,11 @@ export async function exportSlides(tab) {
     `${slidesPrintCss(w, h)}\n` +
     `html, body { margin: 0; padding: 0; height: 100%; background: var(--panel-bg, #fff); }\n` +
     `.slide-frozen-code { margin: 0; padding: 0.6em 0.9em; overflow: auto; font-family: ui-monospace, monospace;\n` +
-    `  font-size: 0.75em; line-height: 1.35; background: rgba(127,127,127,0.09); border-radius: 4px; white-space: pre-wrap; }\n`;
+    `  font-size: 0.75em; line-height: 1.35; background: rgba(127,127,127,0.09); border-radius: 4px; white-space: pre-wrap; }\n` +
+    // Where a link just landed. On the element itself rather than around it,
+    // so a note in a list is marked without the list moving.
+    `[data-slide-flash] { animation: slide-flash 1.6s ease-out; border-radius: 3px; }\n` +
+    `@keyframes slide-flash { from { background: rgba(255,205,0,0.55); } to { background: transparent; } }\n`;
 
   // The deck travels, so it carries its images rather than pointing at them.
   const images = await inlineAssetImages(clone.outerHTML);
