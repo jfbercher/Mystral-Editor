@@ -285,6 +285,20 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
     headerStyle: text(fm.headerStyle, fm.headerstyle, fm["header-style"], defaults.headerStyle),
     footerStyle: text(fm.footerStyle, fm.footerstyle, fm["footer-style"], defaults.footerStyle),
     background: text(fm.background, defaults.background),
+    // The laser pointer of a projection: its colour, the width of its stroke
+    // in screen pixels, and how long a mark takes to fade, in milliseconds.
+    // Screen pixels and not slide units, since what it draws is a gesture on
+    // the projector rather than a part of the slide.
+    laserColor: text(fm.laserColor, fm.lasercolor, fm["laser-color"], defaults.laserColor) || "#ff3b30",
+    laserWidth: pick(fm.laserWidth, fm.laserwidth, fm["laser-width"], defaults.laserWidth) ?? 10,
+    laserFade: pick(fm.laserFade, fm.laserfade, fm["laser-fade"], defaults.laserFade) ?? 1500,
+    // The key held to draw, beside the button: "Shift", "Alt", "Control" or
+    // "Meta", as a keyboard event names them.
+    laserKey: text(fm.laserKey, fm.laserkey, fm["laser-key"], defaults.laserKey) || "Shift",
+    // The halo around the dot, as a multiple of its radius. Passed through
+    // rather than filtered by `pick`, which refuses a zero -- and zero is the
+    // answer that asks for a bare dot with no halo at all.
+    laserGlow: fm.laserGlow ?? fm.laserglow ?? fm["laser-glow"] ?? defaults.laserGlow,
     // The progress bar, shown unless the deck says otherwise. YAML gives a
     // boolean, and a writer who types `off` or `no` means the same thing and
     // is not made to guess which word this one understands.

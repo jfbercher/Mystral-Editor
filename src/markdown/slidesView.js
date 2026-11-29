@@ -24,6 +24,7 @@
  */
 
 import { config } from "../config.js";
+import { createLaser } from "./slideLaser.js";
 import { hidePreviewPopup } from "../utils/previewPopup.js";
 import { flushDeferredCellSources } from "./pyodideRunner.js";
 
@@ -434,6 +435,10 @@ export function attachSlideView(preview, getSettings = () => null) {
   /** And above this it is no longer a thumbnail but a slide on its own. */
   const PANO_MAX_SCALE = 0.45;
 
+  // The laser: a pointer with a fading trail, for pointing at and circling
+  // things during a projection. Off until `l` asks for it; see slideLaser.js.
+  const laser = createLaser(preview, getSettings);
+
   const badge = document.createElement("div");
   badge.className = "slide-zoom-badge";
   badge.hidden = true;
@@ -687,6 +692,10 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   const enterPanorama = () => {
     if (!presenting || panorama) return;
+    // The panorama is for finding a slide, not for pointing at one: a laser
+    // left on would draw over the thumbnails and swallow the click that
+    // chooses one.
+    laser.off();
     panorama = true;
     panoramaFrom = slide;
     cursor = slide;
@@ -771,6 +780,8 @@ export function attachSlideView(preview, getSettings = () => null) {
     // and the panorama must not outlive the presentation it belongs to. Back
     // to the slide it was opened from, since no choice was made.
     if (panorama) leavePanorama(null);
+    // The laser belongs to the projection, not to the editor.
+    laser.off();
     presenting = false;
     // Leaving the deck forgets where we were, so re-entering plays the
     // entrance of the slide one comes back to, as it should.
@@ -886,6 +897,10 @@ export function attachSlideView(preview, getSettings = () => null) {
       // into a cell is a letter: the guard on the editor has already run.
       ev.preventDefault();
       enterPanorama();
+    } else if (ev.key === "l" || ev.key === "L") {
+      // `l` for laser, under the same guard and for the same reason.
+      ev.preventDefault();
+      laser.toggle();
     }
   };
 
@@ -898,6 +913,11 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   const onClick = (ev) => {
     if (!presenting) return;
+    // While the laser is on the button draws, so a circle drawn around a term
+    // must not also move the deck on. Navigation is then the keyboard's,
+    // which is where a speaker's hand already is. Before the panorama, which
+    // the laser is never up in: `l` turns it off on the way there.
+    if (laser.isOn()) return;
     // In the panorama every click is a choice, including one that lands on a
     // cell's button or a link: a thumbnail is a picture of a slide, not a
     // slide one can work in.
@@ -1005,6 +1025,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     preview.style.removeProperty("--pano-scale");
     preview.style.removeProperty("--pano-gap");
     document.removeEventListener("fullscreenchange", onFullscreen);
+    laser.destroy();
     if (document.fullscreenElement === preview) document.exitFullscreen?.().catch(() => {});
     preview.classList.remove("presenting");
     badge.remove();

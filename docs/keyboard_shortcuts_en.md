@@ -51,6 +51,7 @@ While the deck is being presented. The arrows and the space bar navigate everywh
 | `PageDown` / `PageUp` | The same, and these two work even from inside a cell: that is what a presenter remote sends |
 | `Home` / `End` | First / last slide |
 | `o` | The panorama: every slide as a thumbnail |
+| `l` | The laser pointer: a red dot, and a fading stroke while `Shift` or the button is held |
 | `Escape` | Leave the slides |
 :::
 

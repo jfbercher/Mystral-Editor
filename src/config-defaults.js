@@ -364,6 +364,29 @@ export const DEFAULT_CONFIG = {
     // takes the same keys.
     header: "",
     footer: "",
+    // The laser pointer, which `l` turns on while projecting: a red dot that
+    // follows the mouse, and -- with the button held -- a stroke that fades
+    // by itself. Pointing at a term, circling it and underlining a line are
+    // the same gesture; nothing has to be erased afterwards.
+    //
+    // The width is a stroke width in screen pixels and the fade a duration in
+    // milliseconds. Screen pixels rather than slide units because what it
+    // draws is a gesture made on the projector, not a part of the slide. A
+    // second and a half is long enough to close a circle and see it whole,
+    // and short enough that the slide is clean again by the next sentence.
+    //
+    // The stroke is drawn while the button is held, or while `laserKey` is --
+    // "Shift", "Alt", "Control" or "Meta". The key is not a convenience: a
+    // laptop trackpad has a button that cannot comfortably be held down while
+    // the finger moves, and a presenter remote has no pointer at all.
+    laserColor: "#ff3b30",
+    laserWidth: 10,
+    laserFade: 1500,
+    laserKey: "Shift",
+    // The halo around the dot, as a multiple of the dot's own radius, which
+    // is itself a little over the stroke width. 0 leaves a bare dot; 2.2 is
+    // the soft glow a bright laser leaves on a wall.
+    laserGlow: 1.6,
     // CSS declarations, applied to the header and footer as they stand --
     // "font-size: 18px; color: #888; border-bottom: 1px solid #ddd". The
     // browser parses them and drops what it does not understand, and they

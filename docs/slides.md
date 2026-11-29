@@ -290,11 +290,37 @@ They apply while presenting — the stacked editing view scrolls, so there is no
 | `Home`, `End` | first slide, last slide fully revealed |
 | click on the slide | next |
 | `o` | the panorama — the whole deck at once |
+| `l` | the laser pointer |
 | `Escape` | leave |
 
 Each step reveals the next fragment if the slide has one left, and otherwise moves on. Going back to a slide shows it as you left it — fully revealed — rather than making you uncover it again.
 
 A click advances, except on something that was clearly aimed at: a cell's buttons or editor, a link, a figure to open.
+
+### Pointing, and circling
+
+`l` turns on a laser pointer: a red dot that follows the mouse. Hold **Shift**, or the button, and it draws; what it draws fades by itself in about a second and a half — long enough to close a circle around a term and see it whole, short enough that the slide is clean again by the next sentence. Nothing has to be erased, which is the whole difference with an annotation tool.
+
+The key is there because the button often is not: a laptop trackpad has no button one can comfortably hold down while the finger draws, and a presenter remote has no pointer at all. Either gesture does the same thing, and holding both is harmless — the stroke ends when the last of the two is let go. `laserKey` changes which key it is: `Shift`, `Alt`, `Control` or `Meta`.
+
+While the laser is on, a drag over the slide draws instead of selecting the text under it. That is deliberate and it is why the key exists at all: the browser reads a drag over a paragraph as a selection, and on a trackpad that is exactly the gesture one would otherwise make.
+
+While the laser is on, a click no longer advances the deck: the button is drawing. The keys still move, which is where a speaker's hand already is. `l` again puts the pointer away, `Escape` leaves the presentation and takes it with it, and the panorama turns it off on the way in.
+
+Colour, stroke width and fade are settings, per deck in the frontmatter or for every deck in `config.json`:
+
+```yaml
+slides:
+  laserColor: "#ff3b30"
+  laserWidth: 10
+  laserFade: 1500
+  laserKey: Shift
+  laserGlow: 1.6
+```
+
+The width is in screen pixels and the fade in milliseconds — screen pixels rather than slide units because what the laser draws is a gesture made on the projector, not a part of the slide.
+
+`laserGlow` is the halo around the dot, as a multiple of the dot's own radius: 2.2 is the soft glow a bright laser leaves on a wall, 1.6 the default, and 0 a bare dot with no halo at all. It is a setting of its own because the halo used to be tied to `laserWidth`, which meant a smaller halo could only be had by thinning the stroke as well.
 
 ### Finding a slide: the panorama
 
