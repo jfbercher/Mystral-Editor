@@ -567,6 +567,10 @@ const tA = performance.now();
             .useMystCompletions({
               getRefMap: () => text.refMap,
               getBibEntries: () => text.bibArray,
+              // Read when a completion is asked for rather than when the
+              // extension is built, so the suggestions follow the view mode
+              // without the editor having to be rebuilt.
+              isSlides: () => options.mode.value === "Slides",
             })
             .useMystComments()
             .useBookmarks()

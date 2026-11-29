@@ -343,6 +343,45 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
  * cut at headings, the heading itself: a slide opened by `## Topic` has no
  * marker to write under, and the block belongs under the title.
  */
+/**
+ * What a slide may set for itself, as the editor offers it.
+ *
+ * Declared beside the code that reads these settings, and not in the
+ * completion source, for the reason the proof family is declared beside its
+ * numbering: a key added to one and forgotten in the other is a key that
+ * works and is never suggested, or is suggested and does nothing.
+ *
+ * `values` is what makes sense to propose, not what is accepted: a font size
+ * is any number, and offering four usual ones saves typing without pretending
+ * to be a list of the legal answers.
+ */
+export const SLIDE_SETTINGS = [
+  { key: "verticalAlign", values: ["center", "top"], detail: "center | top", info: "Where the content sits in the slide box." },
+  { key: "fontSize", values: ["24", "28", "32", "36", "44"], detail: "pixels", info: "The type size of this slide, which scales everything on it." },
+  { key: "cellFontSize", values: ["14", "16", "18", "22"], detail: "pixels", info: "The type size of the code cells on this slide." },
+  { key: "titleTop", values: ["0", "-20", "-40"], detail: "pixels", info: "The air above the slide's own title; negative pulls it up." },
+  { key: "codeMaxHeight", values: ["200", "300", "400"], detail: "pixels", info: "How tall a code cell may grow before it scrolls." },
+  { key: "padding", values: ["48px 56px", "24px 32px", "0"], detail: "CSS padding", info: "The margin inside this slide." },
+  { key: "background", values: ["#ffffff", "#000000"], detail: "colour", info: "The background of this slide." },
+  { key: "header", values: ["", "{section} | | {n}/{total}"], detail: "template", info: "This slide's header. An empty value asks for none." },
+  { key: "footer", values: ["", "{section} | | {n}/{total}"], detail: "template", info: "This slide's footer. An empty value asks for none." },
+  { key: "hidden", values: ["true", "false"], detail: "true | false", info: "Keep the slide in the document but out of the deck." },
+];
+
+/**
+ * The comment directives that are not slide settings.
+ *
+ * They act wherever they are written rather than at the head of a slide, so
+ * the editor offers them everywhere a comment is being typed.
+ */
+export const SLIDE_COMMENTS = [
+  { key: "slide-vspace", values: ["-20px", "-40px", "1em"], detail: "length", info: "Vertical space inserted at this point of the slide; negative pulls what follows up." },
+  // No colon after this one: a bookmark is `% bookmark my label`, the label
+  // being free text rather than a value.
+  { key: "bookmark", values: [], colon: false, detail: "label", info: "A bookmark on this line, listed under the outline and reachable by keyboard." },
+  { key: "shortcaption", values: [], detail: "text", info: "The short form of the caption above, for a list of figures or tables." },
+];
+
 export function slideOverrides(text) {
   const src = String(text ?? "");
   const lines = src.split("\n");

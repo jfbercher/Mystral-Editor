@@ -1,5 +1,6 @@
 import { snippetCompletion, startCompletion } from "@codemirror/autocomplete";
 import { PROOF_FAMILY } from "../config-defaults.js";
+import { SLIDE_SETTINGS, SLIDE_COMMENTS } from "../markdown/slideCut.js";
 import { syntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 
@@ -484,8 +485,45 @@ const inCode = (state, pos) => {
  * @param {() => {byLabel: Map}} providers.getRefMap  Lu à chaque complétion.
  * @param {() => object[]} providers.getBibEntries    Idem.
  */
+/**
+ * Is this line in the head of a slide?
+ *
+ * A slide's own settings are read from the comment block that opens it, and
+ * nowhere else: the same line written halfway down does nothing at all. So
+ * the head is found the way the renderer finds it -- walk up over what
+ * renders nothing (blank lines, other comments) and over the heading that may
+ * open the slide, and ask what stops the walk. A cut means the head; anything
+ * else means the body.
+ *
+ * The top of the document is a head too: the first slide opens there, with no
+ * marker above it.
+ */
+const CUT_LINE = /^[ \t]*(-{3,}|\+{3,})[ \t]*$/;
+const SKIPPABLE_LINE = /^[ \t]*(%.*)?$/;
+
+function inSlideHead(state, lineNumber) {
+  let heading = false;
+  for (let n = lineNumber - 1; n >= 1; n--) {
+    const text = state.doc.line(n).text;
+    if (CUT_LINE.test(text)) return true;
+    if (SKIPPABLE_LINE.test(text)) continue;
+    // The title under a marker, or the heading a deck cuts at. Stepped over
+    // once: a second one means the walk has left this slide.
+    if (!heading && /^#{1,6}\s/.test(text)) {
+      heading = true;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+/** What may be suggested after a `%` here. */
+const commentSettings = (state, lineNumber) =>
+  inSlideHead(state, lineNumber) ? SLIDE_SETTINGS.concat(SLIDE_COMMENTS) : SLIDE_COMMENTS;
+
 export const mystCompletionSource =
-  ({ getRefMap, getBibEntries } = {}) =>
+  ({ getRefMap, getBibEntries, isSlides } = {}) =>
   (context) => {
     const line = context.state.doc.lineAt(context.pos);
     const before = line.text.slice(0, context.pos - line.from);
@@ -494,6 +532,45 @@ export const mystCompletionSource =
     const bib = () => bibCompletions(getBibEntries?.());
 
     const result = (from, options, validFor) => (options.length ? { from, options, validFor } : null);
+
+    // --- 0. Un réglage de slide : « % verticalAlign: … » ---
+    //
+    // En préparation de diapositives seulement : ailleurs, un `%` ouvre un
+    // commentaire ordinaire et proposer des réglages de slide y serait du
+    // bruit. Les réglages du bloc de tête ne sont offerts que là où ils
+    // agissent ; les directives qui valent partout le sont partout.
+    if (isSlides?.()) {
+      const settingValue = /^[ \t]*%[ \t]*([A-Za-z][\w-]*)[ \t]*:[ \t]*(.*)$/.exec(before);
+      if (settingValue) {
+        const [, key, typed] = settingValue;
+        const spec = commentSettings(context.state, line.number).find((s) => s.key.toLowerCase() === key.toLowerCase());
+        const choices = spec?.values ?? [];
+        return result(
+          context.pos - typed.length,
+          choices.map((v) => ({ label: v === "" ? '""' : v, apply: v, type: "constant" })),
+          /^.*$/,
+        );
+      }
+      const settingKey = /^[ \t]*%[ \t]*([A-Za-z][\w-]*)?$/.exec(before);
+      if (settingKey) {
+        const typed = settingKey[1] ?? "";
+        return result(
+          context.pos - typed.length,
+          commentSettings(context.state, line.number).map((spec) => ({
+            label: spec.key,
+            // The colon and its space, since these take a value and the
+            // next keystroke should be that value rather than punctuation --
+            // except where the entry says it has none, a bookmark's label
+            // being free text.
+            apply: spec.key + (spec.colon === false ? " " : ": "),
+            type: "property",
+            detail: spec.detail,
+            info: spec.info,
+          })),
+          /^[\w-]*$/,
+        );
+      }
+    }
 
     // --- 0a. Valeur d'une option : « :align: | » ---
     const value = /^\s*:([\w-]+):([ \t]*)([\w-]*)$/.exec(before);

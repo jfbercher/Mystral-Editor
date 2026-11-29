@@ -192,6 +192,8 @@ The footer carries it when there is one, and the header otherwise — the line a
 
 A slide can answer for itself, in a block of MyST comments written directly under its marker:
 
+In the slide view the editor suggests them: type `%` at the start of a line and the completion lists what a slide can set, with the colon already placed and the usual values for the key chosen. The list follows where the cursor is — the settings of the head block are offered where they would take effect, and `% slide-vspace:`, `% bookmark` and `% shortcaption:`, which act wherever they are written, everywhere.
+
 ```
 ---
 % fontSize: 44
