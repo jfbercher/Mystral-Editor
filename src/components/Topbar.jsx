@@ -10,8 +10,6 @@ import { config } from "../config";
 import { withShortcut } from "../utils/shortcutLabel";
 import { useComputed, useSignal } from "@preact/signals";
 
-const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-
 const renderMdLinks = (title) =>
   [...(title || "").matchAll(/\[(.+)\]\(([^\s]+)\)/g)].reduce(
     (prev, match) => prev.replace(match[0], `<a href="${match[2]}">${match[1]}</a>`),
@@ -607,7 +605,8 @@ export const EditorTopbar = ({ alert, buttons }) => {
         )}
       </div>
       <div className="side">
-        {collab.value && <Avatars />}
+        {/* Avatars only make sense against a collaboration server: in local mode (the desktop app, or a browser opened without collab_server) Yjs syncs over a BroadcastChannel with no peer, so the user list can only ever hold the local user. */}
+        {collab.value?.settings?.mode === "websocket" && <Avatars />}
         {textButtons.length > 0 && (
           <div className="btns">
             {textButtons.map((b) => (
