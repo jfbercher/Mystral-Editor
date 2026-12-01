@@ -299,6 +299,10 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
     // rather than filtered by `pick`, which refuses a zero -- and zero is the
     // answer that asks for a bare dot with no halo at all.
     laserGlow: fm.laserGlow ?? fm.laserglow ?? fm["laser-glow"] ?? defaults.laserGlow,
+    // How long the talk is allowed, in minutes, for `{remaining}` to count
+    // down from. Unset, there is no countdown and a part asking for one shows
+    // nothing -- as with a section a slide has not got.
+    duration: pick(fm.duration, defaults.duration) ?? 0,
     // The progress bar, shown unless the deck says otherwise. YAML gives a
     // boolean, and a writer who types `off` or `no` means the same thing and
     // is not made to guess which word this one understands.

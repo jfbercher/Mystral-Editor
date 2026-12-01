@@ -142,10 +142,25 @@ Three placeholders are replaced in any of the four:
 | `{total}` | how many slides there are |
 | `{section}` | the title of the section the slide belongs to |
 | `{subsection}` | the title of the sub-section, one heading level below |
+| `{time}` | the clock, without its seconds |
+| `{elapsed}` | how long the projection has been running |
+| `{remaining}` | what is left of `slides.duration` — then past it, negative |
 
 A section is the heading the deck is cut at — with `cutAtHeading: 2`, every `##` opens one, and the slides that follow belong to it until the next. A deck cut by markers alone declares no such level, and level 2 is then assumed: it is where a lecture's parts are usually written, and taking the `h1` instead would name the document on every slide, which says nothing.
 
 A sub-section is the level immediately below, and nothing deeper: with `cutAtHeading: 2`, every `###` opens one. A fourth-level heading is a point inside a slide rather than a division of the lecture, so it names nothing here. A new section clears the sub-section, a sub-section belonging to the section that opened it — unless the same slide carries both, which is how a part and its first topic start together.
+
+The last three move on their own. In full screen there is no clock on the screen and no window behind the slides, so the one place a speaker can look is the slide itself:
+
+```yaml
+slides:
+  duration: 45
+  footer: "{section} | {time} | {n}/{total}"
+```
+
+`{time}` is formatted by the platform, so it reads 14:20 here and 2:20 PM on a machine set to think so. `{elapsed}` counts from the moment the projection started and `{remaining}` down from `duration`, in minutes, both written mm:ss with the hour added when there is one. Past the end `{remaining}` goes negative — `-02:34` — which is the number one actually needs at that point. `r` puts the timer back to zero during a talk, for one that starts late or a question session to be timed separately; leaving the deck and coming back starts it again.
+
+A part asking for `{remaining}` when no `duration` is declared shows nothing at all, the same rule as a section a slide has not got. And a deck whose furniture asks for none of the three is never ticked: the clock only runs when something on screen is waiting for it.
 
 Writing `{n}` anywhere takes the number out of the badge in the corner, so it cannot be shown twice; leave it out and the badge stays as it was.
 

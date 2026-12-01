@@ -163,18 +163,67 @@ function cssValue(property, value) {
  * sub-heading. Written as one part -- `{section} — {subsection}` -- the whole
  * of it waits for both.
  */
-function fillTemplate(tpl, n, total, labels) {
+function fillTemplate(tpl, n, total, labels, clock) {
   const text = String(tpl ?? "");
   if (!text) return "";
   const section = labels?.section ?? "";
   const subsection = labels?.subsection ?? "";
   if (text.includes("{section}") && !section) return "";
   if (text.includes("{subsection}") && !subsection) return "";
+  // A countdown with no length to count down from says nothing, so the part
+  // holding it says nothing either -- the same rule as a missing section.
+  if (text.includes("{remaining}") && !clock?.remaining) return "";
   return text
     .replace(/\{n\}/g, String(n))
     .replace(/\{total\}/g, String(total))
     .replace(/\{subsection\}/g, subsection)
-    .replace(/\{section\}/g, section);
+    .replace(/\{section\}/g, section)
+    .replace(/\{time\}/g, clock?.time ?? "")
+    .replace(/\{elapsed\}/g, clock?.elapsed ?? "")
+    .replace(/\{remaining\}/g, clock?.remaining ?? "");
+}
+
+/** Does this deck's furniture ask for something that moves on its own? */
+const TICKING = /\{(time|elapsed|remaining)\}/;
+const wantsClock = (furniture) => TICKING.test(`${furniture?.header ?? ""} ${furniture?.footer ?? ""}`);
+
+/** mm:ss, and h:mm:ss once there is an hour to show. */
+function duration(ms) {
+  const sign = ms < 0 ? "-" : "";
+  const total = Math.floor(Math.abs(ms) / 1000);
+  const s = total % 60;
+  const m = Math.floor(total / 60) % 60;
+  const h = Math.floor(total / 3600);
+  const pad = (v) => String(v).padStart(2, "0");
+  return h > 0 ? `${sign}${h}:${pad(m)}:${pad(s)}` : `${sign}${pad(m)}:${pad(s)}`;
+}
+
+/**
+ * What the clock placeholders read at this instant.
+ *
+ * `{time}` is the wall clock without its seconds: a speaker glancing at a
+ * corner of the slide wants to know whether it is twenty past, not how far
+ * into the minute. It is formatted by the platform, so it is 14:20 or 2:20 PM
+ * according to where the machine thinks it is.
+ *
+ * `{elapsed}` counts from the moment the projection started, and `{remaining}`
+ * down from `slides.duration` to the same instant -- then past it, negative,
+ * which is the number one actually needs at that point. Both are mm:ss, with
+ * the hour added when there is one.
+ *
+ * Before a projection there is nothing to count: elapsed is zero and the
+ * countdown is the whole of the time allowed, so the furniture shows what the
+ * talk will start from rather than a blank.
+ */
+function clockValues(startedAt, minutes) {
+  const now = Date.now();
+  const since = startedAt ? now - startedAt : 0;
+  const allowed = Number(minutes) > 0 ? Number(minutes) * 60000 : 0;
+  return {
+    time: new Date(now).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+    elapsed: duration(since),
+    remaining: allowed ? duration(allowed - since) : "",
+  };
 }
 
 /**
@@ -300,7 +349,7 @@ function fillLine(el, parts) {
  * writes only when the value differs, because this runs inside the pass a
  * mutation observer triggers, and a pass that always wrote would wake itself.
  */
-function furnish(el, index, total, s, labels) {
+function furnish(el, index, total, s, labels, clock) {
   // A slide may say otherwise for itself, in the commented block under its
   // marker; the renderer put that on the element. An empty string is an
   // answer -- it is how a title slide asks for no header -- so what counts is
@@ -309,7 +358,7 @@ function furnish(el, index, total, s, labels) {
   // Header and footer are the same thing: a line in two parts, the left one
   // text and the right one a template. The page number may sit in either, and
   // {section} or {subsection} in any of the four.
-  const fill = (tpl) => fillTemplate(tpl, index, total, labels);
+  const fill = (tpl) => fillTemplate(tpl, index, total, labels, clock);
   const headerTpl = own("slideHeader", s.header);
   const footerTpl = own("slideFooter", s.footer);
   const headerParts = lineParts(headerTpl, fill);
@@ -410,6 +459,12 @@ export function attachSlideView(preview, getSettings = () => null) {
   // its breaks have been passed -- 0 meaning only the part before the first.
   // Cumulative, so revealing never takes anything away.
   let presenting = false;
+  // When the projection started, for `{elapsed}` and `{remaining}`; the
+  // interval that keeps them moving, and what the last measuring pass needs
+  // to refill the furniture without measuring anything again.
+  let startedAt = 0;
+  let clockTimer = 0;
+  let furnitureState = null;
   /** The slide last stamped as current, to tell a move from a redraw. */
   let shownIndex = -1;
   let slide = 0;
@@ -470,6 +525,7 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   const measure = () => {
     frame = 0;
+    const slideDuration = getSettings()?.duration ?? 0;
     const { w, h, font, codeFont, align, furniture, background, padding, transition, transitionMs, cutAtHeading, progress, progressColor } =
       slideSize(getSettings());
     if (preview.dataset.slideTransition !== transition) preview.dataset.slideTransition = transition;
@@ -532,10 +588,15 @@ export function attachSlideView(preview, getSettings = () => null) {
 
     const all = slides();
     const sections = sectionsOf(all, cutAtHeading);
+    // Kept for the clock tick below, which refills the same furniture a second
+    // later without redoing any of this.
+    furnitureState = { furniture, sections, duration: slideDuration };
+    startClock(furniture);
+    const clock = clockValues(startedAt, slideDuration);
     all.forEach((el, i) => {
       el.dataset.slideIndex = String(i + 1);
       el.dataset.slideTotal = String(all.length);
-      furnish(el, i + 1, all.length, furniture, sections[i]);
+      furnish(el, i + 1, all.length, furniture, sections[i], clock);
       // scrollHeight against clientHeight on the box itself: the box has a
       // fixed height and hides what spills, so the difference is exactly what
       // the audience would not see. Two pixels of tolerance, because a border
@@ -587,6 +648,37 @@ export function attachSlideView(preview, getSettings = () => null) {
         delete el.dataset.fragment;
       }
     });
+  };
+
+  /**
+   * The furniture, refilled where it stands.
+   *
+   * A clock that only moved when something else did would be wrong most of
+   * the time, and a full measuring pass every second to move two digits would
+   * be absurd -- it lays out every slide and tests each for overflow. So the
+   * tick refills the lines from the last pass's own figures: `fillLine` writes
+   * only what changed, so a minute where nothing moves costs a few string
+   * comparisons.
+   *
+   * Every second, and only while a template asks for something that moves. A
+   * deck whose header is a title and a page number never starts it.
+   */
+  const tickClock = () => {
+    if (!furnitureState) return;
+    const all = slides();
+    const clock = clockValues(startedAt, furnitureState.duration);
+    all.forEach((el, i) => furnish(el, i + 1, all.length, furnitureState.furniture, furnitureState.sections[i], clock));
+  };
+
+  const startClock = (furniture) => {
+    const wanted = wantsClock(furniture);
+    if (wanted === Boolean(clockTimer)) return;
+    if (!wanted) {
+      clearInterval(clockTimer);
+      clockTimer = 0;
+      return;
+    }
+    clockTimer = setInterval(tickClock, 1000);
   };
 
   const schedule = () => {
@@ -772,6 +864,9 @@ export function attachSlideView(preview, getSettings = () => null) {
     // does not consider a user action -- still gives a clean projection
     // rather than nothing.
     preview.requestFullscreen?.().catch(() => {});
+    // The talk starts here. Re-entering a deck starts it again, which is what
+    // a second run of the same lecture wants; `r` resets it mid-talk.
+    startedAt = Date.now();
     schedule();
   };
 
@@ -897,6 +992,12 @@ export function attachSlideView(preview, getSettings = () => null) {
       // into a cell is a letter: the guard on the editor has already run.
       ev.preventDefault();
       enterPanorama();
+    } else if (ev.key === "r" || ev.key === "R") {
+      // The timer back to zero, for a talk that starts late or a question
+      // session one wants to time separately.
+      ev.preventDefault();
+      startedAt = Date.now();
+      tickClock();
     } else if (ev.key === "l" || ev.key === "L") {
       // `l` for laser, under the same guard and for the same reason.
       ev.preventDefault();
@@ -1025,6 +1126,8 @@ export function attachSlideView(preview, getSettings = () => null) {
     preview.style.removeProperty("--pano-scale");
     preview.style.removeProperty("--pano-gap");
     document.removeEventListener("fullscreenchange", onFullscreen);
+    clearInterval(clockTimer);
+    clockTimer = 0;
     laser.destroy();
     if (document.fullscreenElement === preview) document.exitFullscreen?.().catch(() => {});
     preview.classList.remove("presenting");

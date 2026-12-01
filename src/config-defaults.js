@@ -387,6 +387,9 @@ export const DEFAULT_CONFIG = {
     // is itself a little over the stroke width. 0 leaves a bare dot; 2.2 is
     // the soft glow a bright laser leaves on a wall.
     laserGlow: 1.6,
+    // The length of the talk in minutes, which `{remaining}` counts down from
+    // and then past, negative. Zero means no countdown.
+    duration: 0,
     // CSS declarations, applied to the header and footer as they stand --
     // "font-size: 18px; color: #888; border-bottom: 1px solid #ddd". The
     // browser parses them and drops what it does not understand, and they
