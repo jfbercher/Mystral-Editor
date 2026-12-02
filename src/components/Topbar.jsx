@@ -10,6 +10,14 @@ import { config } from "../config";
 import { withShortcut } from "../utils/shortcutLabel";
 import { useComputed, useSignal } from "@preact/signals";
 
+// The version, and the build it was made from. Vite replaces these two
+// identifiers at build time with what src-tauri/tauri.conf.json and git say
+// (see vite.config.js). The typeof guard is what keeps this file usable when
+// something other than Vite builds it: the replacement is textual, so it
+// reads as a comparison between two literals there and costs nothing.
+const appVersion = typeof __MYSTRAL_VERSION__ === "string" ? __MYSTRAL_VERSION__ : "";
+const appBuild = typeof __MYSTRAL_BUILD__ === "string" ? __MYSTRAL_BUILD__ : "";
+
 const renderMdLinks = (title) =>
   [...(title || "").matchAll(/\[(.+)\]\(([^\s]+)\)/g)].reduce(
     (prev, match) => prev.replace(match[0], `<a href="${match[2]}">${match[1]}</a>`),
@@ -180,6 +188,23 @@ const Title = styled.div`
   a {
     color: var(--accent-dark);
   }
+`;
+
+// Beside the title rather than inside it: the title is markdown rendered from
+// an option, and an integrator who sets their own should not have to carry
+// our version number in it. Its own element also keeps it out of the title's
+// ellipsis when the window is narrow.
+const Version = styled.span`
+  flex: none;
+  font-size: 0.7rem;
+  font-family: "Lato";
+  color: var(--editor-subtitle);
+  border: 1px solid var(--border);
+  border-radius: var(--border-radius);
+  padding: 1px 6px;
+  white-space: nowrap;
+  cursor: default;
+  user-select: text;
 `;
 
 const Subtitle = styled.div`
@@ -622,6 +647,7 @@ export const EditorTopbar = ({ alert, buttons }) => {
             )}
           </TitleBlock>
         )}
+        {options.showTitle.value && appVersion && <Version title={appBuild ? `Built from ${appBuild}` : undefined}>v{appVersion}</Version>}
       </div>
       <div className="side">
         {/* Avatars only make sense against a collaboration server: in local mode (the desktop app, or a browser opened without collab_server) Yjs syncs over a BroadcastChannel with no peer, so the user list can only ever hold the local user. */}

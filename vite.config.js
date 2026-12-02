@@ -4,6 +4,29 @@ import { resolve } from "path";
 import macrosPlugin from "vite-plugin-babel-macros";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import { filePlugin } from "./vite-file-plugin.js";
+import { execFileSync } from "child_process";
+import { readFileSync } from "fs";
+
+// The version of record is the one the application is built and signed with,
+// in src-tauri/tauri.conf.json -- package.json still carries upstream's
+// 0.0.0. Read here and handed to the interface as a constant, so that the web
+// build, which has no Tauri API to ask, shows the same number as the desktop
+// one.
+const appVersion = JSON.parse(readFileSync(resolve(import.meta.dirname, "src-tauri/tauri.conf.json"), "utf8")).version ?? "";
+
+// The build: the commit the binary was made from, and the day. Absent rather
+// than wrong when the source is a tarball with no repository, or when the
+// working tree carries uncommitted changes -- the hash would then name a
+// state that is not what is running. A "+" marks that case instead.
+const buildId = (() => {
+  const git = (...args) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const dirty = git("status", "--porcelain") ? "+" : "";
+    return `${git("rev-parse", "--short", "HEAD")}${dirty} (${git("log", "-1", "--format=%cs")})`;
+  } catch {
+    return "";
+  }
+})();
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -53,6 +76,8 @@ export default defineConfig({
   },
   define: {
     "process.env": {},
+    __MYSTRAL_VERSION__: JSON.stringify(appVersion),
+    __MYSTRAL_BUILD__: JSON.stringify(buildId),
   },
   // https://github.com/redhat-developer/yaml-language-server/issues/1014
   resolve: {
