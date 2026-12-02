@@ -54,6 +54,7 @@ An unreadable or malformed `config.json` is not fatal — it is reported in the 
 | `defaultFileName` | `"Untitled.md"` | Name given to a document that has never been saved. |
 | `foldFrontmatterOnOpen` | `true` | Whether a document opens with its frontmatter folded. This is the starting point only: folding or unfolding one is remembered from session to session and outranks the setting from then on, as the view mode does. |
 | `fallbackImage` | a remote placeholder URL | Image shown when a referenced file cannot be resolved. A relative path such as `./assets/image-not-found.png` keeps the app working offline. |
+| `topbarScale` | `1` | Size of the buttons in the menu bar, as a multiplier of their usual 40 px. It applies to the buttons alone — their padding, their label and their icon — and to nothing else: the title, the subtitle and the avatars keep their size, and the editing panes keep their room. The bar grows to hold taller buttons; a value below 1 leaves its height alone. Accepted from 0.6 to 3, anything else falls back to 1. The window zoom (Cmd/Ctrl +/−) remains what scales the whole interface at once. |
 
 ---
 

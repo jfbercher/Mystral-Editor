@@ -224,6 +224,15 @@ export const DEFAULT_CONFIG = {
   // and a little on the sides, where the text would otherwise touch the edge.
   editorPadding: "0 20px",
 
+  // The size of the buttons in the menu bar, as a multiplier of their normal
+  // 40px. It applies to the buttons alone -- their padding, their label and
+  // their icon -- and to nothing else in the interface, so a bar that is
+  // comfortable to aim at on a large display costs neither a larger title nor
+  // a smaller editing pane. The window zoom (Cmd/Ctrl +/-) remains what
+  // scales everything at once. The bar grows to hold the buttons; below 1 it
+  // keeps its height. Accepted from 0.6 to 3.
+  topbarScale: 1,
+
   // The bar at the foot of the window: the branch, the counts, the dictionary
   // in use and the file's path. Clicking the counts opens the full table of
   // statistics. `false` removes it and gives its height back to the panes.

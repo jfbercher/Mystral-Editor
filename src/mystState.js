@@ -316,6 +316,8 @@ const defaults = {
   dictionaryOverride: null,
   /** The padding around the editing and preview panes, as a CSS shorthand. */
   editorPadding: "0 20px",
+  /** The size of the menu-bar buttons, as a multiplier of their normal 40px. */
+  topbarScale: 1,
   onPreviewClick: () => {},
   onSubtitleClick: () => false,
   onDiscardChanges: () => {},

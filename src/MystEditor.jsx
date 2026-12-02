@@ -26,6 +26,13 @@ import { attachSlideView } from "./markdown/slidesView";
 const EditorParent = styled.div`
   ${(props) => props.$status && "--status-bar-h: 25px;"}
   ${(props) => props.$padding && `--editor-padding: ${props.$padding};`}
+  /* "topbarScale" from config.json, as the two numbers everything else reads:
+     the zoom the menu-bar buttons carry, and the height the bar needs to hold
+     them. Measured: zoom scales the padding, the label and the icons' own px
+     attributes in one property and reflows, so a button keeps its shape and
+     its hit area -- a transform would scale the paint and leave the layout
+     where it was. The bar only ever grows, never shrinks below its 60px. */
+  ${(props) => `--topbar-btn-zoom: ${props.$topbarScale ?? 1}; --topbar-h: ${Math.max(60, Math.round(40 * (props.$topbarScale ?? 1) + 20))}px;`}
   font-family: "Lato";
   display: flex;
   flex-flow: row wrap;
@@ -113,13 +120,13 @@ const MystWrapper = styled.div`
   padding: var(--editor-padding, 0 20px);
   display: flex;
   box-sizing: border-box;
-  /* 60px of topbar, and the status bar when it is drawn -- a height the bar
-     itself declares, so the two cannot disagree about it. */
-  height: calc(100% - 60px - var(--status-bar-h, 0px));
+  /* The topbar, and the status bar when it is drawn -- both heights declared
+     by the bars themselves, so none of the three can disagree about them. */
+  height: calc(100% - var(--topbar-h, 60px) - var(--status-bar-h, 0px));
   width: 100%;
   position: relative;
   background-color: var(--panel-bg);
-  ${(props) => props.$fullscreen && "box-sizing:border-box; height: calc(100vh - 60px - var(--status-bar-h, 0px));"}
+  ${(props) => props.$fullscreen && "box-sizing:border-box; height: calc(100vh - var(--topbar-h, 60px) - var(--status-bar-h, 0px));"}
 `;
 
 const StatusBanner = styled.div`
@@ -127,7 +134,7 @@ const StatusBanner = styled.div`
   position: sticky;
   z-index: 10;
   width: 100%;
-  top: 60px;
+  top: var(--topbar-h, 60px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -257,6 +264,7 @@ function stopResize() {
             $fullscreen={fullscreen.value}
             $status={options.statusBar.value}
             $padding={options.editorPadding.value}
+            $topbarScale={options.topbarScale.value}
           >
             {options.topbar.value && <EditorTopbar alert={alert} buttons={buttons} />}
             {options.collaboration.value.enabled && !collab.value.ready.value && (

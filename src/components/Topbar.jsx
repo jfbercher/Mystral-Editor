@@ -22,7 +22,7 @@ const Topbar = styled.div`
   top: 0;
   padding: 0 20px;
   width: 100%;
-  height: 60px;
+  height: var(--topbar-h, 60px);
   background-color: var(--navbar-bg);
 
   display: flex;
@@ -63,6 +63,25 @@ const Topbar = styled.div`
         display: block;
       }
     }
+  }
+
+  /* The buttons, and only the buttons, follow "topbarScale" from config.json.
+     Everything else in the bar -- the title, the subtitle, the avatars -- is
+     left at its own size, which is the point of the setting: the window zoom
+     already scales the whole interface. The dropdown panels are laid out
+     around their zoomed entries, so they widen with them instead of clipping
+     their text. */
+  button {
+    zoom: var(--topbar-btn-zoom, 1);
+  }
+
+  /* What hangs below the bar is a menu, not a button: its entries, and the
+     panels that hold them -- the settings, the file list -- keep the size of
+     the interface they belong to. Scaling them was also the only
+     inconsistency inside those panels, where a toggle or a caption is not a
+     button and stayed put. */
+  .btn-dropdown button {
+    zoom: 1;
   }
 
   svg > path.inner-copy {
