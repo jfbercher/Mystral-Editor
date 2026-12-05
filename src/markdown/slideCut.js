@@ -273,6 +273,18 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
 
   const align = String(fm.verticalAlign ?? fm.verticalalign ?? fm["vertical-align"] ?? defaults.verticalAlign ?? "top").toLowerCase();
 
+  // A length that is meant to be negative as often as positive, so `pick`,
+  // which keeps only what is above zero, cannot read it. Null when nothing
+  // was written, which is what leaves the stylesheet to its own default.
+  const signed = (...candidates) => {
+    for (const c of candidates) {
+      if (c === undefined || c === null || c === "") continue;
+      const n = Number(c);
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
+  };
+
   return {
     verticalAlign: ["center", "centre", "middle"].includes(align) ? "center" : "top",
     width: pick(fm.width, defaults.width) ?? 1280,
@@ -280,6 +292,9 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
     fontSize: pick(fontSize, defaults.fontSize) ?? 28,
     cellFontSize: pick(cellFontSize, defaults.cellFontSize) ?? 18,
     padding: text(fm.padding, defaults.padding) || "48px 56px",
+    // How far the content of every slide is shifted vertically, in pixels.
+    // A deck-wide `% slideTop:`, which a slide may still override for itself.
+    slideTop: signed(fm.slideTop, fm.slidetop, fm["slide-top"], defaults.slideTop),
     header: text(fm.header, defaults.header),
     footer: text(fm.footer, defaults.footer),
     headerStyle: text(fm.headerStyle, fm.headerstyle, fm["header-style"], defaults.headerStyle),
@@ -363,7 +378,8 @@ export const SLIDE_SETTINGS = [
   { key: "verticalAlign", values: ["center", "top"], detail: "center | top", info: "Where the content sits in the slide box." },
   { key: "fontSize", values: ["24", "28", "32", "36", "44"], detail: "pixels", info: "The type size of this slide, which scales everything on it." },
   { key: "cellFontSize", values: ["14", "16", "18", "22"], detail: "pixels", info: "The type size of the code cells on this slide." },
-  { key: "titleTop", values: ["0", "-20", "-40"], detail: "pixels", info: "The air above the slide's own title; negative pulls it up." },
+  { key: "slideTop", values: ["0", "-20", "-40"], detail: "pixels", info: "Shifts everything on the slide; negative pulls it up. Works whatever the slide starts with." },
+  { key: "titleTop", values: ["0", "-20", "-40"], detail: "pixels", info: "The margin above the slide's own title, replacing its 1em. Only when the slide opens with a heading." },
   { key: "codeMaxHeight", values: ["200", "300", "400"], detail: "pixels", info: "How tall a code cell may grow before it scrolls." },
   { key: "padding", values: ["48px 56px", "24px 32px", "0"], detail: "CSS padding", info: "The margin inside this slide." },
   { key: "background", values: ["#ffffff", "#000000"], detail: "colour", info: "The background of this slide." },
@@ -493,6 +509,10 @@ export function slideStyle(overrides) {
   // `revert` -- the browser's own heading margin -- so a deck written before
   // this existed is untouched.
   if (o.titleTop !== undefined) add("--slide-title-top", offset(o.titleTop));
+  // The air above whatever this slide starts with, title or not. Additive
+  // rather than a replacement: the spacer it feeds has no height of its own,
+  // so zero means "as written" and a negative value pulls the content up.
+  if (o.slideTop !== undefined) add("--slide-top", offset(o.slideTop));
   if (o.codeMaxHeight !== undefined) add("--slide-code-max", px(o.codeMaxHeight));
   if (o.fontSize !== undefined) add("--slide-font", px(o.fontSize));
   if (o.cellFontSize !== undefined) add("--slide-code-font", px(o.cellFontSize));

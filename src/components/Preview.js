@@ -1007,16 +1007,39 @@ const SlideStyles = css`
   }
 
   & > html-chunk > :is(h1, h2, h3, h4, h5, h6):first-child,
-  & > html-chunk > .slide-header + :is(h1, h2, h3, h4, h5, h6) {
-    /* Two selectors for one title: a furnished deck inserts its slide header
-       as the chunk's first child, so the heading stops being :first-child the
-       moment the deck is set up -- which is the only moment this rule is for.
+  & > html-chunk > .slide-header + :is(h1, h2, h3, h4, h5, h6),
+  & > html-chunk > hr.slide-break + :is(h1, h2, h3, h4, h5, h6),
+  & > html-chunk > .slide-header + hr.slide-break + :is(h1, h2, h3, h4, h5, h6) {
+    /* Four selectors for one title, because three things can stand before it
+       and none of them is the title. A furnished deck inserts its slide
+       header as the chunk's first child, so the heading stops being
+       :first-child the moment the deck is set up. A slide cut by a marker
+       keeps that marker: the chunk begins with the hr.slide-break that
+       opened it, hidden by the rule above but a sibling all the same -- which
+       is why titleTop did nothing on a deck cut by --- or +++, and only
+       worked when the cut was at the heading itself. The header is inserted
+       before the first child, so when both are there the header comes first.
 
        A titleTop setting pulls the slide's title up, or pushes it down.
        The fallback is the 1em MdStyles gives every heading -- not revert,
        which would hand the slide back to the browser's own 0.83em and move
        every deck written before this existed by a few pixels. */
-    margin-top: var(--slide-title-top, 1em);
+    margin-top: var(--slide-title-top, 0em);
+  }
+
+  /* The air at the top of a slide, as a spacer of no height carrying a margin
+     -- the same device as a slide-vspace, and for the same reason: it is
+     additive, so unset it changes nothing, and a negative value pulls the
+     whole content up. Here rather than on the first block because a slide
+     does not always start with a heading, and the three things that may come
+     first -- a title, a list, a figure -- do not share a top margin to
+     override. slideTop sets it, for the deck or for one slide. */
+  & > html-chunk::before {
+    content: "";
+    display: block;
+    flex: none;
+    height: 0;
+    margin-top: var(--slide-top, 0px);
   }
 
   & > html-chunk {

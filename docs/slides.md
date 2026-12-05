@@ -232,7 +232,9 @@ It goes under either spelling of the marker. When the deck is cut at headings (`
 
 Either way, only the block at the very top of a slide counts, so a `%` comment written further down stays a comment, and a second heading ends the block like any other content.
 
-`% titleTop:` sets the space above the slide's own title, in pixels -- `% titleTop: 0` pulls it up to the padding, a negative value further still, a positive one pushes it down. Unset, the title keeps the margin it has today, so nothing written before this existed moves. It is a setting of its own rather than a case of `% slide-vspace:` below, because the deck is cut *on* the heading: anything written above it would belong to the slide before.
+`% slideTop:` shifts everything on the slide up or down, in pixels — `% slideTop: -20` pulls the content twenty pixels towards the top edge, a positive value pushes it down. It is what to reach for when a slide simply starts too low, since it works whatever the slide begins with: a title, a list, a figure. It adds to the slide's padding rather than replacing a margin, so leaving it out, or writing `0`, changes nothing. The same key in the frontmatter's `slides:` block, or in `config.json`, sets it for the whole deck, and a slide that writes its own wins.
+
+`% titleTop:` is the narrower one: it replaces the margin above the slide's own title, so `% titleTop: 0` puts the heading against the padding and a negative value pulls it further. It only does anything when the slide opens with a heading — for anything else, `% slideTop:` above is the answer. Unset, the title keeps the margin it has today, so nothing written before this existed moves.
 
 `% hidden: true` takes the slide out of the deck. The chunk stays in the document, in the ordinary preview and in every export that is not a deck -- a paragraph that explains something to the reader of the page but has no business on a screen read from the back of a room. The deck does not merely hide it: it walks past it, so the slide count and the arrows ignore it, and an exported deck has no blank page in its place. `% skip: true` is the same thing.
 

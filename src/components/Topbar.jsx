@@ -196,11 +196,13 @@ const Title = styled.div`
 // ellipsis when the window is narrow.
 const Version = styled.span`
   flex: none;
+  align-self: flex-start;
   font-size: 0.7rem;
   font-family: "Lato";
   color: var(--editor-subtitle);
   border: 1px solid var(--border);
   border-radius: var(--border-radius);
+  margin-top: 2px;
   padding: 1px 6px;
   white-space: nowrap;
   cursor: default;

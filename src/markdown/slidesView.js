@@ -86,6 +86,9 @@ function slideSize(settings) {
     },
     background: s.background ?? "",
     padding: s.padding ?? "",
+    // null rather than 0 when unset: 0 is a legitimate answer that a deck may
+    // want to write, and the two must not be the same thing here.
+    slideTop: Number.isFinite(Number(s.slideTop)) && s.slideTop !== null && s.slideTop !== "" ? Number(s.slideTop) : null,
     progress: s.progress !== false,
     progressColor: s.progressColor ?? "",
     cutAtHeading: Number(s.cutAtHeading) || 0,
@@ -526,7 +529,7 @@ export function attachSlideView(preview, getSettings = () => null) {
   const measure = () => {
     frame = 0;
     const slideDuration = getSettings()?.duration ?? 0;
-    const { w, h, font, codeFont, align, furniture, background, padding, transition, transitionMs, cutAtHeading, progress, progressColor } =
+    const { w, h, font, codeFont, align, furniture, background, padding, slideTop, transition, transitionMs, cutAtHeading, progress, progressColor } =
       slideSize(getSettings());
     if (preview.dataset.slideTransition !== transition) preview.dataset.slideTransition = transition;
     preview.style.setProperty("--slide-anim-time", `${transitionMs}ms`);
@@ -555,6 +558,8 @@ export function attachSlideView(preview, getSettings = () => null) {
     const pad = cssValue("padding", padding);
     if (pad) preview.style.setProperty("--slide-padding", pad);
     else preview.style.removeProperty("--slide-padding");
+    if (slideTop !== null) preview.style.setProperty("--slide-top", `${slideTop}px`);
+    else preview.style.removeProperty("--slide-top");
     // How far through the deck one is, as the background of the header or the
     // footer. A flag and a colour here; the proportion itself is written with
     // the current slide below, since that is when it changes.
@@ -1155,6 +1160,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     preview.style.removeProperty("--slide-header-push");
     preview.style.removeProperty("--slide-bg");
     preview.style.removeProperty("--slide-padding");
+    preview.style.removeProperty("--slide-top");
     preview.style.removeProperty("--slide-anim-time");
     preview.style.removeProperty("--slide-progress");
     preview.style.removeProperty("--slide-progress-color");

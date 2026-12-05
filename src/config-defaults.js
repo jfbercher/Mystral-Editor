@@ -353,6 +353,12 @@ export const DEFAULT_CONFIG = {
     // space above the header and below the footer as much as around the body,
     // since both sit inside it.
     padding: "48px 56px",
+    // How far the content of every slide is shifted vertically, in pixels; a
+    // negative value pulls it up, which is what tightens the air a title or a
+    // first list leaves above itself. It adds to the padding rather than
+    // replacing a margin, so 0 means "as written" and leaving it out changes
+    // nothing. A slide overrides it for itself with a "% slideTop:" comment.
+    slideTop: 0,
     // A line across the top of every slide, and one across the foot, each in
     // three parts separated by `|`: left, middle, right. An empty part takes
     // no room, so `Course | | {n}` puts the title at one end and the number
