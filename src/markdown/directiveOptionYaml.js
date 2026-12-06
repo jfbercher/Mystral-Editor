@@ -33,6 +33,19 @@ import { load as yamlLoad } from "js-yaml";
 /** An option line, as the library recognises one: `:key:` or `:key: value`. */
 const OPTION = /^(\s*):([A-Za-z_][\w-]*):(\s*)(.*)$/;
 
+/**
+ * A nested colon block opening at the very start of a line.
+ *
+ * The library does not read option lines with the regular expression above;
+ * it takes every line that *starts with a colon* until one that does not. A
+ * nested block therefore gets swallowed into the options -- the first line of
+ * `::::{grid}` being `:::{grid-item}`, it strips one colon, hands
+ * `::{grid-item}` to YAML, and the whole grid is replaced by "not dict".
+ * Which is the one way of writing a grid that mystmd's own documentation
+ * uses.
+ */
+const NESTED_COLON_BLOCK = /^:{3,}/;
+
 /** A directive opening: ```` ```{name} ````, `:::{name}`, `~~~{name}`. */
 const DIRECTIVE_OPEN = /^\s*(:{3,}|`{3,}|~{3,})\{[A-Za-z][\w-]*\}/;
 
@@ -99,6 +112,17 @@ export function repairDirectiveOptions(source) {
     if (!DIRECTIVE_OPEN.test(lines[i])) continue;
 
     for (let j = i + 1; j < lines.length; j++) {
+      // A nested block ends the options, whatever the library believes. One
+      // space is enough to say so -- the line no longer starts with a colon,
+      // so the scan stops here -- and it is the smallest thing that can be
+      // said: a fence takes up to three spaces of indent and renders the
+      // same, the line keeps its number, and the body is not shifted. There
+      // is nothing after it for this pass to repair, the options being over.
+      if (NESTED_COLON_BLOCK.test(lines[j])) {
+        lines[j] = ` ${lines[j]}`;
+        changed = true;
+        break;
+      }
       const match = OPTION.exec(lines[j]);
       if (!match) break; // the options end at the first line that is not one
       const [, indent, key, space, value] = match;
