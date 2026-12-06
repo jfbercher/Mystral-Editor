@@ -572,6 +572,10 @@ const tA = performance.now();
               // extension is built, so the suggestions follow the view mode
               // without the editor having to be rebuilt.
               isSlides: () => options.mode.value === "Slides",
+              // The level the deck cuts at, read the same way and for the
+              // same reason: a slide opened by its own heading has no marker
+              // above it, and only this says so.
+              cutAtHeading: () => Number(text.slideSettings?.cutAtHeading) || 0,
             })
             .useMystComments()
             .useBookmarks()

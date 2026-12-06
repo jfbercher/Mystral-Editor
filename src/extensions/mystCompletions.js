@@ -501,17 +501,28 @@ const inCode = (state, pos) => {
 const CUT_LINE = /^[ \t]*(-{3,}|\+{3,})[ \t]*$/;
 const SKIPPABLE_LINE = /^[ \t]*(%.*)?$/;
 
-function inSlideHead(state, lineNumber) {
+function inSlideHead(state, lineNumber, cutLevel = 0) {
   let heading = false;
   for (let n = lineNumber - 1; n >= 1; n--) {
     const text = state.doc.line(n).text;
     if (CUT_LINE.test(text)) return true;
     if (SKIPPABLE_LINE.test(text)) continue;
-    // The title under a marker, or the heading a deck cuts at. Stepped over
-    // once: a second one means the walk has left this slide.
-    if (!heading && /^#{1,6}\s/.test(text)) {
-      heading = true;
-      continue;
+    const atx = /^(#{1,6})\s/.exec(text);
+    if (atx) {
+      // A heading the deck cuts at *is* the cut: the slide starts there and
+      // there is no marker above it to find. This is the whole of a deck
+      // written with `cutAtHeading` and no markers at all, where the walk
+      // used to carry on into the previous slide's prose and answer no.
+      // ... unless a deeper heading has already been stepped over, in which
+      // case the block being typed hangs under that one and the slide's head
+      // is further up: a setting written here would be read by no one.
+      if (atx[1].length <= cutLevel) return !heading;
+      // Otherwise it is a title inside a slide that a marker opened: stepped
+      // over once, since a second one means the walk has left this slide.
+      if (!heading) {
+        heading = true;
+        continue;
+      }
     }
     return false;
   }
@@ -519,11 +530,11 @@ function inSlideHead(state, lineNumber) {
 }
 
 /** What may be suggested after a `%` here. */
-const commentSettings = (state, lineNumber) =>
-  inSlideHead(state, lineNumber) ? SLIDE_SETTINGS.concat(SLIDE_COMMENTS) : SLIDE_COMMENTS;
+const commentSettings = (state, lineNumber, cutLevel) =>
+  inSlideHead(state, lineNumber, cutLevel) ? SLIDE_SETTINGS.concat(SLIDE_COMMENTS) : SLIDE_COMMENTS;
 
 export const mystCompletionSource =
-  ({ getRefMap, getBibEntries, isSlides } = {}) =>
+  ({ getRefMap, getBibEntries, isSlides, cutAtHeading } = {}) =>
   (context) => {
     const line = context.state.doc.lineAt(context.pos);
     const before = line.text.slice(0, context.pos - line.from);
@@ -543,7 +554,7 @@ export const mystCompletionSource =
       const settingValue = /^[ \t]*%[ \t]*([A-Za-z][\w-]*)[ \t]*:[ \t]*(.*)$/.exec(before);
       if (settingValue) {
         const [, key, typed] = settingValue;
-        const spec = commentSettings(context.state, line.number).find((s) => s.key.toLowerCase() === key.toLowerCase());
+        const spec = commentSettings(context.state, line.number, cutAtHeading?.() ?? 0).find((s) => s.key.toLowerCase() === key.toLowerCase());
         const choices = spec?.values ?? [];
         return result(
           context.pos - typed.length,
@@ -556,7 +567,7 @@ export const mystCompletionSource =
         const typed = settingKey[1] ?? "";
         return result(
           context.pos - typed.length,
-          commentSettings(context.state, line.number).map((spec) => ({
+          commentSettings(context.state, line.number, cutAtHeading?.() ?? 0).map((spec) => ({
             label: spec.key,
             // The colon and its space, since these take a value and the
             // next keystroke should be that value rather than punctuation --
