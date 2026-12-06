@@ -382,7 +382,7 @@ const CodeEditor = styled.div`
 `;
 
 const CodeMirror = () => {
-  const { editorView, options, collab, userSettings, linter, text, headings, activeSection, error, suggestMode } = useContext(MystState);
+  const { editorView, options, collab, userSettings, linter, text, headings, foldedSections, activeSection, error, suggestMode } = useContext(MystState);
   const logger = useContext(Logger);
   const editorMountpoint = useRef(null);
   const focusScroll = useRef(null);
@@ -563,6 +563,7 @@ const tA = performance.now();
             .if(options.mode.value === "Inline", (c) => c.useInlinePreview(text, options))
             .if(options.mode.value === "Slides", (c) => c.useSlidesScrollSync(text))
             .useTrackHeadings(headings)
+            .useTrackFoldedSections(foldedSections)
             .useTrackActiveSection(headings, activeSection)
             .useMystCompletions({
               getRefMap: () => text.refMap,

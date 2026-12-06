@@ -10,6 +10,7 @@ import { showToast } from "../utils/utils_ui";
 import { headingInlineHtml } from "../utils/headingInline";
 import { watchPreviewSection } from "../extensions/activeSection";
 import { bookmarksInText } from "../extensions/bookmarks";
+import { FoldChevron } from "./Preview";
 
 const Wrapper = styled.div`
   background-color: var(--panel-bg);
@@ -95,6 +96,32 @@ const BookmarkList = styled.div`
   }
 `;
 
+/**
+ * The chevron that collapses a section in the outline.
+ *
+ * The shape is the editor's own, from Preview.js: the panel and the gutter
+ * are two places to fold the same thing, and a second drawing of a chevron
+ * would have been a second thing to keep in step.
+ */
+const Chevron = styled.span`
+  ${FoldChevron}
+  width: 14px;
+  height: 14px;
+  flex: none;
+
+  &:hover {
+    color: var(--accent-dark, #06c);
+  }
+
+  /* The shape is turned, not the box: the editor's gutter does it this way
+     too, and rotating the box would carry the half-pixel nudge that centres
+     the glyph around with it. */
+  &::before {
+    transition: transform 0.15s ease;
+    transform: ${(props) => (props.$collapsed ? "rotate(-45deg)" : "rotate(45deg)")} translate(-0.75px, -0.75px);
+  }
+`;
+
 const HeadingList = styled.div`
   margin-left: ${(props) => (props.compact ? "16px" : "100px")};
   margin-top: 20px;
@@ -110,7 +137,26 @@ const HeadingList = styled.div`
   li[draggable="true"] {
     -webkit-user-drag: element;
   }
-  li > span {
+  /* The chevron is a span inside the entry, so every rule above that dresses
+     "the entry's text" has to say it is not this one -- a padding meant for
+     the text would otherwise push the chevron onto it, which is exactly what
+     it did. It is placed in the entry's own left padding rather than in the
+     flow: an entry is a single block with an ellipsis, and a box beside its
+     text would have cost a second level of layout on every line, folding or
+     not. Only the entries that have children carry the padding. */
+  li {
+    position: relative;
+  }
+  li.has-children > span:not(.toc-chevron) {
+    padding-left: 18px;
+  }
+  .toc-chevron {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 27px;
+  }
+  li > span:not(.toc-chevron) {
     display: block;
     /* Carried by every entry, active or not, so that highlighting one does not
        nudge its text sideways. */
@@ -136,17 +182,17 @@ const HeadingList = styled.div`
      without becoming the only thing the eye sees. color-mix() keeps it right in
      both themes -- a fixed light blue is unreadable under white text -- and the
      plain declaration above it is what a browser without color-mix() keeps. */
-  li.active > span {
+  li.active > span:not(.toc-chevron) {
     background: var(--button-bg-hover);
     background: color-mix(in srgb, var(--accent-dark) 18%, transparent);
     box-shadow: inset 3px 0 0 0 var(--accent-dark);
   }
   /* Its ancestors: enough to read the path down to the current section, not
      enough to compete with it. */
-  li.in-path > span {
+  li.in-path > span:not(.toc-chevron) {
     color: var(--accent-dark);
   }
-  .included > span {
+  .included > span:not(.toc-chevron) {
     font-style: italic;
     opacity: 0.75;
   }
@@ -195,7 +241,7 @@ function stripNumbers(nodes) {
   return nodes.map((n) => ({ ...n, number: null, children: stripNumbers(n.children ?? []) }));
 }
 
-function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }) {
+function Heading({ heading, dragState, setDragState, onDrop, activePos, branch, collapsed, onToggleFold }) {
   // Read here rather than threaded through the recursion: an entry shows the
   // heading as the document renders it -- emphasis, code, maths -- and the tree
   // only holds the source text.
@@ -211,8 +257,11 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
   const isActive = heading.pos === activePos;
   const inPath = !isActive && branch.has(heading.pos);
 
+  const hasChildren = heading.children.length > 0;
+  const isCollapsed = hasChildren && collapsed.has(heading.pos);
+
   let children;
-  if (heading.children.length > 0) {
+  if (hasChildren && !isCollapsed) {
     children = (
       <ul>
         {heading.children.map((c) => (
@@ -224,6 +273,8 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
             onDrop={onDrop}
             activePos={activePos}
             branch={branch}
+            collapsed={collapsed}
+            onToggleFold={onToggleFold}
           />
         ))}
       </ul>
@@ -240,6 +291,7 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
         isDropAfter ? "drop-after" : "",
         drop?.mode === "into" ? "drop-into" : "",
         heading.included ? "included" : "",
+        hasChildren ? "has-children" : "",
         isActive ? "active" : "",
         inPath ? "in-path" : "",
       ].filter(Boolean).join(" ")}
@@ -288,6 +340,21 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
       }}
       onDragEnd={() => setDragState({ dragged: null, overNode: null, overPosition: null, overDrop: null })}
     >
+      {hasChildren && (
+        <Chevron
+          className="toc-chevron"
+          $collapsed={isCollapsed}
+          title={isCollapsed ? "Unfold this section, here and in the text" : "Fold this section, here and in the text"}
+          // A chevron inside a draggable entry: without this, pressing it and
+          // moving a hair starts dragging the section instead of folding it.
+          draggable={false}
+          onDragStart={(ev) => ev.preventDefault()}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            onToggleFold(heading);
+          }}
+        />
+      )}
       <span
         title={heading.included
           ? "From an included file — scrolls the preview; it cannot be moved from here"
@@ -303,10 +370,43 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
 }
 
 export const TableOfContents = ({ compact = false }) => {
-  const { headings, outlineHeadings, editorView, options, text, userSettings, activeSection } = useContext(MystState);
+  const { headings, outlineHeadings, foldedSections, editorView, options, text, userSettings, activeSection } = useContext(MystState);
   const [dragState, setDragState] = useState({ dragged: null, overNode: null, overPosition: null, overDrop: null });
   const panel = useRef(null);
   const activePos = activeSection?.value ?? null;
+
+  /**
+   * The sections shown collapsed, which are the sections folded in the text.
+   *
+   * Not a state of the panel's own: folding a section in the editor and
+   * collapsing it in the outline are one thing seen twice, and two states
+   * would have to be kept in step forever. The editor holds it; the panel
+   * reads it here and writes to it through the editor's fold effects below.
+   * The local set is the fallback for Preview mode, where there is no view to
+   * fold -- the panel is then on its own, and says so by remembering nothing
+   * once a view comes back.
+   */
+  const [localCollapsed, setLocalCollapsed] = useState(() => new Set());
+  const collapsed = useMemo(
+    () => (editorView.value ? new Set(foldedSections?.value ?? []) : localCollapsed),
+    [foldedSections?.value, localCollapsed, editorView.value],
+  );
+
+  function toggleFold(node) {
+    // Through the editor, which owns the state and whose fold the preview and
+    // the gutter show as well -- one click, three views moving together. The
+    // local set is only for Preview mode, where there is no view to fold.
+    if (editorView.value) {
+      text?.toggleEditorFoldAt?.(node.pos);
+      return;
+    }
+    setLocalCollapsed((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(node.pos)) next.add(node.pos);
+      return next;
+    });
+  }
+
 
   const numberingEnabled = userSettings.value.find((s) => s.id === "number-headers")?.enabled ?? false;
   // The merged tree when there is one -- it is the document as it reads,
@@ -509,6 +609,8 @@ export const TableOfContents = ({ compact = false }) => {
               onDrop={handleDrop}
               activePos={activePos}
               branch={branch}
+              collapsed={collapsed}
+              onToggleFold={toggleFold}
             />
           ))}
         </ul>

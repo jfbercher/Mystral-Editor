@@ -1,5 +1,5 @@
 import { lineNumbers, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, keymap } from "@codemirror/view";
-import { Annotation, Compartment, EditorSelection, EditorState, Facet, Prec } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Facet, Prec } from "@codemirror/state";
 import { EditorView } from "codemirror";
 import { yCollab } from "y-codemirror.next";
 import { markdown } from "@codemirror/lang-markdown";
@@ -58,6 +58,8 @@ import { inlinePreview } from "./inlinePreview";
 import { Autolink, Strikethrough } from "@lezer/markdown";
 import { checkboxParser, colonFencedCodeParser, customTransformsParser, roleParser, tableParser } from "./lezerMarkdownExtensions";
 import { trackHeadings } from "./trackHeadings";
+import { trackFoldedSections } from "./foldedSections.js";
+import { programmaticFold } from "./foldAnnotation.js";
 import { trackActiveSection } from "./activeSection";
 import { highlightFocusedActiveLine } from "./activeLineHighlight";
 import { classHighlighter, tags } from "@lezer/highlight";
@@ -95,7 +97,7 @@ const restoreCursorLocation = (view, location) => {
 export const folded = (update) => update.transactions.some((t) => t.effects.some((e) => e.is(foldEffect) || e.is(unfoldEffect)));
 
 /** Marks folds which the editor performs on its own, so that they are not treated as user actions. */
-export const programmaticFold = Annotation.define();
+export { programmaticFold } from "./foldAnnotation.js";
 export const collabClientFacet = Facet.define();
 
 const syntaxHighlight = HighlightStyle.define([
@@ -545,6 +547,11 @@ export class ExtensionBuilder {
 
   useTrackHeadings(headings) {
     this.extensions.push(trackHeadings(headings));
+    return this;
+  }
+
+  useTrackFoldedSections(foldedSections) {
+    this.extensions.push(trackFoldedSections(foldedSections));
     return this;
   }
 

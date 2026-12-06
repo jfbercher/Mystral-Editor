@@ -47,14 +47,18 @@ const markdownItHeadings = (md) => {
       if (!info) continue;
 
       const label = labelByLine.get(absoluteLine);
+      const pos = info.isTitle ? null : state.env.headingPosMap?.get(`${info.number ?? ""}|${info.text}`);
       if (label) {
         token.attrSet("id", label);
-      } else if (!info.isTitle) {
+      } else if (pos != null) {
         // Heading without explicit label: use character-offset-based id (same pos as data-heading-pos)
-        const key = `${info.number ?? ""}|${info.text}`;
-        const pos = state.env.headingPosMap?.get(key);
-        if (pos != null) token.attrSet("id", `hpos-${pos}`);
+        token.attrSet("id", `hpos-${pos}`);
       }
+      // Beside the id and not instead of it: a heading that carries a
+      // (label)= of its own takes that label as its id, and the preview would
+      // then have no way back to the heading's place in the document. Folding
+      // needs that place for every heading, labelled or not.
+      if (pos != null) token.attrSet("data-heading-pos", String(pos));
 
       const inlineToken = state.tokens[k + 1];
       if (!inlineToken || inlineToken.type !== "inline") continue;

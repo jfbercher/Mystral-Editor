@@ -3,7 +3,7 @@ title: Document Organization and Navigation
 ---
 
 ### Table of Contents
-A collapsible, resizable left side panel displays a table of contents generated dynamically from document headings. When heading numbering is enabled, numbers appear in the panel. Clicking an entry scrolls both the editor and the preview to the corresponding section. Headings coming from an included file appear there too, in their place in the numbering, shown in italics: they belong to another file, so they cannot be dragged, and clicking one scrolls the preview alone.
+A collapsible, resizable left side panel displays a table of contents generated dynamically from document headings. When heading numbering is enabled, numbers appear in the panel. Clicking an entry scrolls both the editor and the preview to the corresponding section. Headings coming from an included file appear there too, in their place in the numbering, shown in italics: they belong to another file, so they cannot be dragged, and clicking one scrolls the preview alone. An entry that has subsections carries a chevron that folds it. Folding is not the panel's own state: it is the editor's, and the preview shows that same state, so a section folded anywhere -- the gutter, the outline, the arrow beside a heading in the preview -- is folded everywhere, in the dual pane as well. In Preview mode, where there is no editor to fold, the preview and the panel fold on their own.
 
 **Drag-and-Drop Section Reordering**
 

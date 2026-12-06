@@ -404,6 +404,13 @@ export function createMystState(/** @type {typeof defaults} */ opts) {
      */
     outlineHeadings: signal([]),
     /**
+     * The line start of every heading whose section is folded in the editor.
+     * The outline collapses the same entries, and folds through the editor
+     * when one of its chevrons is clicked: one state, two views of it.
+     * @type {Signal<number[]>}
+     */
+    foldedSections: signal([]),
+    /**
      * The position of the heading whose section the reader is in -- the caret's
      * section while typing, the visible one while scrolling. `activeSection.js`
      * decides, the outline highlights it, and `null` means the document has not

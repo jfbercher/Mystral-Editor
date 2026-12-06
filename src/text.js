@@ -53,6 +53,8 @@ const SOURCE_IS_THE_PREVIEW = new Set(["yaml", "json"]);
 
 import purify from "dompurify";
 import { StateEffect } from "@codemirror/state";
+import { foldEffect, unfoldEffect, foldable, foldedRanges } from "@codemirror/language";
+import { programmaticFold } from "./extensions/foldAnnotation.js";
 import hljs from "highlight.js/lib/core";
 import yamlHighlight from "highlight.js/lib/languages/yaml";
 import pythonHighlight from "highlight.js/lib/languages/python";
@@ -354,10 +356,11 @@ export class TextManager {
   /** @type {{ useCache: boolean, staleInputs: Set<string> } | null} */
   #renderPending = null;
 
-  constructor({ initialText, editorView, cache, options, userSettings, headings, outlineHeadings, cleanups }) {
+  constructor({ initialText, editorView, cache, options, userSettings, headings, outlineHeadings, foldedSections, cleanups }) {
 
     this.headings = headings;
     this.outlineHeadings = outlineHeadings;
+    this.foldedSections = foldedSections;
     this.text = signal(initialText.peek());
     this.lineMap = new Map();
     this.chunks = [];
@@ -445,6 +448,14 @@ export class TextManager {
       this.editorView.value;
       this.options.mode.value;
       this.scheduleRender();
+    });
+    // The preview follows the editor's folds. Reading the signal here is what
+    // subscribes: a section folded in the text, in the outline or in the
+    // preview itself ends up in the same place, and the three views of it
+    // cannot disagree.
+    effect(() => {
+      this.foldedSections?.value;
+      this.foldSections();
     });
     effect(() => (window.myst_editor[options.id.value].text = this.text.value));
     effect(() => this.observePreview());
@@ -765,6 +776,13 @@ export class TextManager {
     // rather than just losing the folds.
     if (!this.preview.value) return;
     const useMarker = this.options.collapsibleHeadingMarker.value;
+    // What the editor has folded, when there is an editor. The preview then
+    // shows that state rather than one of its own: the same section is folded
+    // in the text, in the outline and here, and clicking any of the three
+    // arrows goes through the editor. With no view -- Preview mode on its own
+    // -- the preview keeps the state it holds in `data-fold`, which is the
+    // only one there is.
+    const editorFolds = this.editorView?.value ? new Set(this.foldedSections?.value ?? []) : null;
     let foldedAt = null;
     // Blocks are walked across chunks, since the section of an `h1`-`h3` heading spans whole chunks.
     for (const block of this.preview.value.querySelectorAll(":scope > html-chunk > *")) {
@@ -782,6 +800,13 @@ export class TextManager {
         // A real element, unlike a pseudo element, can be the target of a click.
         block.insertAdjacentHTML("afterbegin", '<span class="myst-fold-arrow"></span>');
       }
+      // The editor's answer outranks what the element remembers, and a
+      // heading it says nothing about is open: a fold lifted in the gutter
+      // has to open here too, not merely stop being closed elsewhere.
+      if (editorFolds) {
+        const pos = Number(block.dataset.headingPos);
+        if (Number.isFinite(pos)) block.dataset.fold = editorFolds.has(pos) ? "closed" : "open";
+      }
       foldedAt = block.dataset.fold === "closed" ? level : null;
     }
   }
@@ -790,8 +815,40 @@ export class TextManager {
   toggleFoldOnClick(ev) {
     const heading = ev.target.closest?.(".myst-fold-arrow")?.parentElement;
     if (!heading) return false;
-    heading.dataset.fold = heading.dataset.fold === "closed" ? "open" : "closed";
-    this.foldSections();
+    // Through the editor when there is one, so that the text, the outline and
+    // the preview all move together; the preview's own state is the fallback
+    // for Preview mode, where there is no view to fold.
+    if (!this.toggleEditorFoldAt(Number(heading.dataset.headingPos))) {
+      heading.dataset.fold = heading.dataset.fold === "closed" ? "open" : "closed";
+      this.foldSections();
+    }
+    return true;
+  }
+
+  /**
+   * Folds or unfolds, in the editor, the section whose heading starts at
+   * `pos`. False when there is nothing to fold there -- no view, an offset
+   * that is not a heading line, a tree not parsed that far -- and the caller
+   * is then free to fall back to whatever state it keeps itself.
+   */
+  toggleEditorFoldAt(pos) {
+    const view = this.editorView?.value;
+    if (!view || !Number.isFinite(pos)) return false;
+
+    const line = view.state.doc.lineAt(Math.max(0, Math.min(pos, view.state.doc.length)));
+    if (!/^[ \t]{0,3}#{1,6}[ \t]/.test(line.text)) return false;
+
+    const range = foldable(view.state, line.from, line.to);
+    if (!range) return false;
+
+    let isFolded = false;
+    foldedRanges(view.state).between(range.from, range.to, (from) => {
+      if (from === range.from) isFolded = true;
+    });
+    view.dispatch({
+      effects: (isFolded ? unfoldEffect : foldEffect).of(range),
+      annotations: programmaticFold.of(true),
+    });
     return true;
   }
 
