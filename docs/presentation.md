@@ -339,6 +339,17 @@ This renders as a `<details>`/`<summary>` block: the icon and custom title form 
 
 The `figure`, `table`, `list-table` and `csv-table` directives support alignment (left, center, right) and scaling. Captions are numbered and cross-referenceable.
 
+A caption is set at 0.9 of the size of the text it sits under, a length that follows the document, the slide and the zoom rather than a size of its own. `captionFontSize` in `config.json` changes it everywhere, `slides.captionFontSize` changes it for a deck, and a comment written just above one figure or table changes it for that one alone:
+
+````md
+% captionFontSize: 0.7em
+```{figure} figures/spectrum.png
+A caption read in small type.
+```
+````
+
+A comment rather than an option, for the reason the other such comments exist: mystmd ignores comments, so a document adjusted this way still builds a site and a PDF, where an option it does not know would be an error on every build.
+
 A table can be written three ways, and the choice is about the data rather than about taste. A pipe table is the lightest and reads well in the source as long as it stays small. `csv-table` is for data that is regular and plain — it stays legible in the source, and it travels to and from a spreadsheet without losing anything:
 
 ```md

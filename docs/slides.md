@@ -238,6 +238,8 @@ Either way, only the block at the very top of a slide counts, so a `%` comment w
 
 `% titleTop:` is the narrower one: it replaces the margin above the slide's own title, so `% titleTop: 0` puts the heading against the padding and a negative value pulls it further. It only does anything when the slide opens with a heading — for anything else, `% slideTop:` above is the answer. Unset, the title keeps the margin it has today, so nothing written before this existed moves.
 
+`% captionFontSize:` sets the type size of this slide's figure and table captions, as a length relative to the slide's own text — `% captionFontSize: 0.7em`. Written anywhere else in the document rather than at the head of a slide, the same comment sizes the caption of the single figure or table written under it, which works in an ordinary document as well as in a deck. Unset, the slide follows `slides.captionFontSize`, and failing that the document's `captionFontSize`.
+
 `% hidden: true` takes the slide out of the deck. The chunk stays in the document, in the ordinary preview and in every export that is not a deck -- a paragraph that explains something to the reader of the page but has no business on a screen read from the back of a room. The deck does not merely hide it: it walks past it, so the slide count and the arrows ignore it, and an exported deck has no blank page in its place. `% skip: true` is the same thing.
 
 ### Vertical space inside a slide

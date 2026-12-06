@@ -26,6 +26,12 @@ import { attachSlideView } from "./markdown/slidesView";
 const EditorParent = styled.div`
   ${(props) => props.$status && "--status-bar-h: 25px;"}
   ${(props) => props.$padding && `--editor-padding: ${props.$padding};`}
+  /* "captionFontSize" from config.json, read by the one rule that sizes a
+     caption. Published here so that the preview and the inline preview, both
+     inside this element, read the same value -- and so that a slide or a
+     single figure can override it further down by setting the same property
+     on itself. */
+  ${(props) => props.$captionFont && `--caption-font: ${props.$captionFont};`}
   /* "topbarScale" from config.json, as the two numbers everything else reads:
      the zoom the menu-bar buttons carry, and the height the bar needs to hold
      them. Measured: zoom scales the padding, the label and the icons' own px
@@ -437,6 +443,7 @@ function resetSplit() {
             $status={options.statusBar.value}
             $padding={options.editorPadding.value}
             $topbarScale={options.topbarScale.value}
+            $captionFont={options.captionFontSize.value}
             $splitting={splitting}
           >
             {options.topbar.value && <EditorTopbar alert={alert} buttons={buttons} />}

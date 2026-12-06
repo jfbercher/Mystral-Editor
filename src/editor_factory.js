@@ -661,6 +661,7 @@ export function mountEditor(mnt_options) {
       // writes `statusBar: false` in config.json.
       statusBar: config.statusBar !== false,
       editorPadding: config.editorPadding ?? "0 20px",
+      captionFontSize: config.captionFontSize ?? "0.9em",
       // Clamped rather than trusted: the value ends up in a CSS zoom, where a
       // typo such as 40 instead of 4 would leave a bar with no room for
       // anything else and no obvious way back.

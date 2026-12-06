@@ -295,6 +295,8 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
     // How far the content of every slide is shifted vertically, in pixels.
     // A deck-wide `% slideTop:`, which a slide may still override for itself.
     slideTop: signed(fm.slideTop, fm.slidetop, fm["slide-top"], defaults.slideTop),
+    // The caption size for the deck. Empty leaves the document's own.
+    captionFontSize: text(fm.captionFontSize, fm.captionfontsize, fm["caption-font-size"], defaults.captionFontSize),
     header: text(fm.header, defaults.header),
     footer: text(fm.footer, defaults.footer),
     headerStyle: text(fm.headerStyle, fm.headerstyle, fm["header-style"], defaults.headerStyle),
@@ -400,6 +402,16 @@ export const SLIDE_COMMENTS = [
   // being free text rather than a value.
   { key: "bookmark", values: [], colon: false, detail: "label", info: "A bookmark on this line, listed under the outline and reachable by keyboard." },
   { key: "shortcaption", values: [], detail: "text", info: "The short form of the caption above, for a list of figures or tables." },
+  // Listed among the comments rather than the settings because it acts in
+  // both places: at the head of a slide it sizes that slide's captions, and
+  // anywhere else it sizes the caption of the figure or table written under
+  // it. One entry, offered wherever it means something.
+  {
+    key: "captionFontSize",
+    values: ["0.9em", "0.8em", "0.7em", "1em"],
+    detail: "length",
+    info: "Caption size: at the head of a slide, for that slide; above a figure or table, for that one.",
+  },
 ];
 
 export function slideOverrides(text) {
@@ -513,6 +525,7 @@ export function slideStyle(overrides) {
   // rather than a replacement: the spacer it feeds has no height of its own,
   // so zero means "as written" and a negative value pulls the content up.
   if (o.slideTop !== undefined) add("--slide-top", offset(o.slideTop));
+  if (o.captionFontSize !== undefined) add("--caption-font", tameValue(o.captionFontSize));
   if (o.codeMaxHeight !== undefined) add("--slide-code-max", px(o.codeMaxHeight));
   if (o.fontSize !== undefined) add("--slide-font", px(o.fontSize));
   if (o.cellFontSize !== undefined) add("--slide-code-font", px(o.cellFontSize));

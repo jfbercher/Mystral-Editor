@@ -318,6 +318,8 @@ const defaults = {
   editorPadding: "0 20px",
   /** The size of the menu-bar buttons, as a multiplier of their normal 40px. */
   topbarScale: 1,
+  /** The type size of figure and table captions, relative to their text. */
+  captionFontSize: "0.9em",
   onPreviewClick: () => {},
   onSubtitleClick: () => false,
   onDiscardChanges: () => {},

@@ -224,6 +224,14 @@ export const DEFAULT_CONFIG = {
   // and a little on the sides, where the text would otherwise touch the edge.
   editorPadding: "0 20px",
 
+  // The type size of figure and table captions, as a multiple of the text
+  // they sit under -- so it follows the document, the slide or the zoom
+  // without being set again. A caption smaller than the body is the usual
+  // typographic convention; "1em" puts it back at the size of the text.
+  // A slide may override it (slides.captionFontSize), and so may a single
+  // figure, with a "% captionFontSize:" comment written above it.
+  captionFontSize: "0.9em",
+
   // The size of the buttons in the menu bar, as a multiplier of their normal
   // 40px. It applies to the buttons alone -- their padding, their label and
   // their icon -- and to nothing else in the interface, so a bar that is
@@ -359,6 +367,10 @@ export const DEFAULT_CONFIG = {
     // replacing a margin, so 0 means "as written" and leaving it out changes
     // nothing. A slide overrides it for itself with a "% slideTop:" comment.
     slideTop: 0,
+    // The caption size on a slide. Empty follows the document's own
+    // captionFontSize; a slide read from the back of a room often wants its
+    // captions smaller than a page does.
+    captionFontSize: "",
     // A line across the top of every slide, and one across the foot, each in
     // three parts separated by `|`: left, middle, right. An empty part takes
     // no room, so `Course | | {n}` puts the title at one end and the number

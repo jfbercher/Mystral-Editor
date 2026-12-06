@@ -354,7 +354,17 @@ export function stripMystComments(src) {
       // span, the line came out as a paragraph holding inline HTML -- so a
       // positive margin grew the paragraph and showed, while a negative one
       // merely pulled the span up inside it and moved nothing.
-      lines[i] = nudge ? `<div class="myst-slide-vspace" style="margin-top:${nudge[1]}${nudge[2] ?? "px"}"></div>` : "";
+      // The caption size of the figure or table written under this line, as
+      // a comment for the same reason: mystmd ignores it, so a document
+      // adjusted here still builds. The value travels on a marker that the
+      // rule below moves onto the figure itself, since a custom property set
+      // on a sibling reaches nothing -- CSS inherits down, not across.
+      const caption = /^[ \t]*%[ \t]*caption-?font-?size[ \t]*:[ \t]*([\w.%]+)[ \t]*$/i.exec(line);
+      lines[i] = nudge
+        ? `<div class="myst-slide-vspace" style="margin-top:${nudge[1]}${nudge[2] ?? "px"}"></div>`
+        : caption
+          ? `<div class="myst-caption-size" data-caption-font="${caption[1]}"></div>`
+          : "";
     }
     // A fragment marker, written the MyST way. It is turned into the dash
     // spelling rather than given a path of its own: everything downstream --
@@ -374,8 +384,8 @@ export function stripMystComments(src) {
   return lines.join("\n");
 }
 
-/** The one comment `stripMystComments` renders rather than erases. */
-const VSPACE_LINE = /^<div class="myst-slide-vspace" style="margin-top:[^"]*"><\/div>$/;
+/** The comments `stripMystComments` renders rather than erases. */
+const MARKER_LINE = /^<div class="myst-(?:slide-vspace|caption-size)" (?:style|data-caption-font)="[^"]*"><\/div>$/;
 
 const mystComments = markdownIt => {
   markdownIt.core.ruler.before("block", "myst_comments", state => {
@@ -394,15 +404,45 @@ const mystComments = markdownIt => {
   // so it is claimed here before html_block and consumed on its own. It stays
   // an html_block token -- that is what renders it raw, and what carries the
   // line id -- only one that ends where it began.
-  markdownIt.block.ruler.before("html_block", "myst_slide_vspace", (state, startLine, _endLine, silent) => {
+  markdownIt.block.ruler.before("html_block", "myst_comment_marker", (state, startLine, _endLine, silent) => {
     const start = state.bMarks[startLine] + state.tShift[startLine];
     const line = state.src.slice(start, state.eMarks[startLine]);
-    if (!VSPACE_LINE.test(line)) return false;
+    if (!MARKER_LINE.test(line)) return false;
     if (silent) return true;
     const token = state.push("html_block", "", 0);
     token.map = [startLine, startLine + 1];
     token.content = line + "\n";
     state.line = startLine + 1;
+    return true;
+  });
+
+  // A caption size written above a figure belongs on the figure: a custom
+  // property reaches a caption by inheritance, and a sibling inherits
+  // nothing. The marker is therefore read here, its value set on the next
+  // figure or table, and the marker itself emptied -- it has said what it
+  // had to say, and an empty div in the flow is a blank line nobody asked
+  // for. After the directives have run, since that is when a `{figure}` has
+  // become a figure token.
+  //
+  // Nothing found within the next few tokens means the comment was written
+  // above something that has no caption. Nothing happens then, which is the
+  // truth of what was asked.
+  markdownIt.core.ruler.after("run_directives", "myst_caption_size", (state) => {
+    const MARKER = /^<div class="myst-caption-size" data-caption-font="([^"]*)"><\/div>$/;
+    const tokens = state.tokens;
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i].type !== "html_block") continue;
+      const match = MARKER.exec(tokens[i].content.trim());
+      if (!match) continue;
+      for (let j = i + 1; j < Math.min(tokens.length, i + 4); j++) {
+        if (tokens[j].tag !== "figure" && tokens[j].tag !== "table") continue;
+        tokens[j].attrJoin("style", `--caption-font: ${match[1]}`);
+        break;
+      }
+      // Emptied either way: it has said what it had to say, and a marker that
+      // found nothing has nothing to leave behind either.
+      tokens[i].content = "";
+    }
     return true;
   });
 };

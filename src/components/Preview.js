@@ -761,6 +761,15 @@ aside[class="admonition"] {
     max-width: 100%;
     margin-inline: auto;
     margin-top: 12px;
+    /* A multiple of the text it sits under, so it follows the document, the
+       slide and the zoom without being set again. The variable is published
+       by the editor from captionFontSize, and may be set again on a slide or
+       on one figure, both of which are ancestors of this element. */
+    font-size: var(--caption-font, 1em);
+  }
+
+  table > caption {
+    font-size: var(--caption-font, 1em);
   }
 
   // Alignement
