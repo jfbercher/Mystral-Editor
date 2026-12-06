@@ -517,7 +517,16 @@ export function slideStyle(overrides) {
   if (o.fontSize !== undefined) add("--slide-font", px(o.fontSize));
   if (o.cellFontSize !== undefined) add("--slide-code-font", px(o.cellFontSize));
   if (o.background !== undefined) add("--slide-bg", tameValue(o.background));
-  if (o.padding !== undefined) add("--slide-padding", tameValue(o.padding));
+  if (o.padding !== undefined) {
+    const pad = tameValue(o.padding);
+    add("--slide-padding", pad);
+    // The top side of that shorthand, on its own: slideTop is added to it,
+    // and CSS cannot take one side out of a shorthand. The first token is the
+    // top in all four spellings of padding -- one value, two, three or four.
+    // Written here because a slide that sets its own padding must carry its
+    // own top with it, or it would be added to the deck's.
+    if (pad) add("--slide-pad-top", pad.trim().split(/\s+/)[0]);
+  }
   if (o.verticalAlign !== undefined) {
     const centred = ["center", "centre", "middle"].includes(String(o.verticalAlign).toLowerCase());
     add("--slide-align", centred ? "center" : "flex-start");

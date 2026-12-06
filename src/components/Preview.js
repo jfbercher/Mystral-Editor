@@ -1027,21 +1027,6 @@ const SlideStyles = css`
     margin-top: var(--slide-title-top, 0em);
   }
 
-  /* The air at the top of a slide, as a spacer of no height carrying a margin
-     -- the same device as a slide-vspace, and for the same reason: it is
-     additive, so unset it changes nothing, and a negative value pulls the
-     whole content up. Here rather than on the first block because a slide
-     does not always start with a heading, and the three things that may come
-     first -- a title, a list, a figure -- do not share a top margin to
-     override. slideTop sets it, for the deck or for one slide. */
-  & > html-chunk::before {
-    content: "";
-    display: block;
-    flex: none;
-    height: 0;
-    margin-top: var(--slide-top, 0px);
-  }
-
   & > html-chunk {
     /* A column, so slides.verticalAlign can place the content in the box.
        Children keep their own widths, and margins no longer collapse between
@@ -1057,6 +1042,18 @@ const SlideStyles = css`
     width: var(--slide-w, 1280px);
     height: var(--slide-h, 720px);
     padding: var(--slide-padding, 48px 56px);
+    /* slideTop, the air at the top of a slide, added to the padding the deck
+       asks for rather than taken off a margin: a slide does not always start
+       with a heading, and a title, a list and a figure do not share a top
+       margin to override. The padding is also what the overflow test reads,
+       so a slide pulled up reports what it really is.
+
+       --slide-pad-top is the top of that same shorthand, written beside it by
+       whoever writes the shorthand, since CSS cannot take one side out of it.
+       The first attempt put a spacer on the chunk's ::before, which was
+       wrong twice over: the overflow band already owns ::before and the slide
+       number owns ::after, and the band came out with no height at all. */
+    padding-top: calc(var(--slide-pad-top, 48px) + var(--slide-top, 0px));
     overflow: hidden;
     /* Headings, lists, maths and code are all sized in em, so this one
        declaration sets the scale of the whole slide. 16px is a document; a

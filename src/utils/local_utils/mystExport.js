@@ -2873,7 +2873,7 @@ const SLIDES_EXPORT_JS = `
   popupBody.style.cssText =
     "height:auto;max-height:none;width:auto;max-width:none;overflow:visible;" +
     "border:0;box-shadow:none;padding:0;border-radius:0;" +
-    "--slide-w:auto;--slide-h:auto;--slide-scale:1;--slide-padding:0;--slide-font:inherit";
+    "--slide-w:auto;--slide-h:auto;--slide-scale:1;--slide-padding:0;--slide-pad-top:0;--slide-top:0;--slide-font:inherit";
   popup.appendChild(popupBody);
   document.body.appendChild(popup);
 

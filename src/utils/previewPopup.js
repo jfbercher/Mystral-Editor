@@ -156,6 +156,8 @@ const POPUP_CONTENT_RESET = [
   "--slide-h:auto",
   "--slide-scale:1",
   "--slide-padding:0",
+  "--slide-pad-top:0",
+  "--slide-top:0",
   // Inherited from the popup, whose size `sizeForContext` has just set.
   "--slide-font:inherit",
 ].join(";");

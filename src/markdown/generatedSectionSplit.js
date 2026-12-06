@@ -86,7 +86,10 @@ export function slideGeometryKey(preview, { header = false, footer = false } = {
     const el = preview.querySelector(`:scope > html-chunk > .${cls}`);
     return el ? Math.round(cls === "slide-footer" ? footerBox(el) : outerHeight(el)) : "-";
   };
-  return [read("--slide-w"), read("--slide-h"), read("--slide-font"), read("--slide-padding"),
+  // --slide-top and the top of the padding belong here with the rest of the
+  // geometry: they change how much room a generated slide has, so a key that
+  // ignored them would hand back a split measured for the room before.
+  return [read("--slide-w"), read("--slide-h"), read("--slide-font"), read("--slide-padding"), read("--slide-pad-top"), read("--slide-top"),
           header ? 1 : 0, footer ? 1 : 0, real("slide-header"), real("slide-footer")].join("|");
 }
 

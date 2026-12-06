@@ -148,6 +148,17 @@ function cssValue(property, value) {
   return probe.style[property] ?? "";
 }
 
+/** The top side of a CSS padding shorthand, as the browser reads it. */
+function cssPaddingTop(padding) {
+  const probe = document.createElement("div");
+  try {
+    probe.style.padding = String(padding ?? "");
+  } catch {
+    return "";
+  }
+  return probe.style.paddingTop ?? "";
+}
+
 /** A footer template with its placeholders filled. */
 /**
  * A header or footer template with its placeholders filled.
@@ -556,8 +567,17 @@ export function attachSlideView(preview, getSettings = () => null) {
     else preview.style.removeProperty("--slide-bg");
 
     const pad = cssValue("padding", padding);
-    if (pad) preview.style.setProperty("--slide-padding", pad);
-    else preview.style.removeProperty("--slide-padding");
+    if (pad) {
+      preview.style.setProperty("--slide-padding", pad);
+      // The top of that shorthand, on its own, because slideTop is added to
+      // it and CSS cannot take one side out of a shorthand. Read back from
+      // the same probe that validated the value, so the two cannot disagree
+      // about what "2em 3em" or "0" means.
+      preview.style.setProperty("--slide-pad-top", cssPaddingTop(pad) || "48px");
+    } else {
+      preview.style.removeProperty("--slide-padding");
+      preview.style.removeProperty("--slide-pad-top");
+    }
     if (slideTop !== null) preview.style.setProperty("--slide-top", `${slideTop}px`);
     else preview.style.removeProperty("--slide-top");
     // How far through the deck one is, as the background of the header or the
@@ -1160,6 +1180,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     preview.style.removeProperty("--slide-header-push");
     preview.style.removeProperty("--slide-bg");
     preview.style.removeProperty("--slide-padding");
+    preview.style.removeProperty("--slide-pad-top");
     preview.style.removeProperty("--slide-top");
     preview.style.removeProperty("--slide-anim-time");
     preview.style.removeProperty("--slide-progress");
