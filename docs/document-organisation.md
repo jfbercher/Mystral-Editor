@@ -9,6 +9,10 @@ A collapsible, resizable left side panel displays a table of contents generated 
 
 Document sections can be reordered directly from the table-of-contents panel by drag and drop. The operation moves in the Markdown source the full text spanning from the heading to the end of its subtree.
 
+A move is not confined to one parent: a subsection can be carried into another section, and the levels of the moved block follow the place it lands in. Dropping on the upper half of an entry makes the block its previous sibling, and on the lower half its next one — in both cases it takes that entry's level, so a `###` dropped between two `##` becomes a `##`, and everything under it is shifted by as much. Dropping on the lower half of a heading that stands *above* the dragged one means entering its section instead: the block keeps its depth there, lands after whatever prose the section holds in its own name, and the drop line is drawn indented to say so. When the level would change, the entry under the pointer shows the level the block is about to take.
+
+Two moves are refused rather than written: a section dropped inside its own subtree, and one that would push a heading past six levels. A heading not written with hashes cannot be shifted in place either, and the move is refused with a message rather than guessed at.
+
 :::{figure} figures/table-of-contents.gif
 :name: toc
 :alt: toc

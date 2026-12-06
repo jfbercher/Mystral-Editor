@@ -5,7 +5,8 @@ import { useSignalEffect } from "@preact/signals";
 import { scrollToPos, scrollToVirtualLine } from "../utils";
 import { numberHeadings } from "../utils/headingNumbering";
 // For drag & drop of sections
-import { moveSectionInText } from "../utils/sectionReorder";
+import { moveSectionInText, resolveDrop } from "../utils/sectionReorder";
+import { showToast } from "../utils/utils_ui";
 import { headingInlineHtml } from "../utils/headingInline";
 import { watchPreviewSection } from "../extensions/activeSection";
 import { bookmarksInText } from "../extensions/bookmarks";
@@ -155,6 +156,28 @@ const HeadingList = styled.div`
   .drop-after {
     box-shadow: inset 0 -2px 0 0 var(--accent-dark, #06c);
   }
+  /* Dropping below a heading that stands above the dragged one enters its
+     section, and the line says so by starting where that section's children
+     start. A shadow cannot be shortened -- it is offset, not inset -- so the
+     line is painted as a background instead, which can be given a width. */
+  .drop-after.drop-into {
+    box-shadow: none;
+    background-image: linear-gradient(var(--accent-dark, #06c), var(--accent-dark, #06c));
+    background-repeat: no-repeat;
+    background-size: calc(100% - 28px) 2px;
+    background-position: right bottom;
+  }
+  /* The level the block would take, when the drop would rewrite it. Only
+     then: a move that changes nothing has nothing to announce. */
+  li[data-drop-level]::after {
+    content: attr(data-drop-level);
+    float: right;
+    margin-right: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    color: var(--accent-dark, #06c);
+  }
 `;
 
 /** The node of `nodes` sitting at that character offset, or null. */
@@ -172,16 +195,6 @@ function stripNumbers(nodes) {
   return nodes.map((n) => ({ ...n, number: null, children: stripNumbers(n.children ?? []) }));
 }
 
-function findSiblingsArray(nodes, target, parentChildren = nodes) {
-  for (const node of nodes) {
-    if (node === target) return parentChildren;
-    const found = findSiblingsArray(node.children, target, node.children);
-    if (found) return found;
-  }
-  return null;
-}
-
-
 function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }) {
   // Read here rather than threaded through the recursion: an entry shows the
   // heading as the document renders it -- emphasis, code, maths -- and the tree
@@ -190,6 +203,11 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
   const isDragged = dragState.dragged === heading;
   const isDropBefore = dragState.overNode === heading && dragState.overPosition === "before";
   const isDropAfter = dragState.overNode === heading && dragState.overPosition === "after";
+  // The level the block would take, shown only when it is not the one it has:
+  // a move that rewrites ### into ## should say so before it is made, and a
+  // move that rewrites nothing should not put a badge on screen for nothing.
+  const drop = isDropBefore || isDropAfter ? dragState.overDrop : null;
+  const dropLevel = drop && drop.delta !== 0 ? drop.newLevel : null;
   const isActive = heading.pos === activePos;
   const inPath = !isActive && branch.has(heading.pos);
 
@@ -214,11 +232,13 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
 
   return (
     <li
+      data-drop-level={dropLevel ? `H${dropLevel}` : undefined}
       draggable={!heading.isTitle && !heading.included}
       className={[
         isDragged ? "dragging" : "",
         isDropBefore ? "drop-before" : "",
         isDropAfter ? "drop-after" : "",
+        drop?.mode === "into" ? "drop-into" : "",
         heading.included ? "included" : "",
         isActive ? "active" : "",
         inPath ? "in-path" : "",
@@ -228,7 +248,7 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
         ev.stopPropagation();
         ev.dataTransfer.effectAllowed = "move";
         ev.dataTransfer.setData("text/plain", heading.text); // requis par WebKit pour valider le drag
-        setDragState({ dragged: heading, overNode: null, overPosition: null });
+        setDragState({ dragged: heading, overNode: null, overPosition: null, overDrop: null });
       }}
       onDragOver={(ev) => {
         // An included heading is not in this document: it can be neither moved
@@ -237,10 +257,23 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
         if (!dragState.dragged || dragState.dragged === heading) return;
         ev.preventDefault();
         ev.stopPropagation();
-        ev.dataTransfer.dropEffect = "move";
         const rect = ev.currentTarget.getBoundingClientRect();
         const position = ev.clientY - rect.top < rect.height / 2 ? "before" : "after";
-        setDragState((s) => (s.overNode === heading && s.overPosition === position ? s : { ...s, overNode: heading, overPosition: position }));
+        // What this drop would mean, asked of the same function the move
+        // itself asks, so the line drawn below cannot promise one thing and
+        // the rewrite do another. A drop with nowhere to go -- a section into
+        // its own subtree, or one that would push a heading past h6 -- is
+        // refused here rather than discovered afterwards.
+        const drop = resolveDrop(dragState.dragged, heading, position);
+        if (!drop.ok) {
+          ev.dataTransfer.dropEffect = "none";
+          setDragState((s) => (s.overNode === null ? s : { ...s, overNode: null, overPosition: null, overDrop: null }));
+          return;
+        }
+        ev.dataTransfer.dropEffect = "move";
+        setDragState((s) =>
+          s.overNode === heading && s.overPosition === position ? s : { ...s, overNode: heading, overPosition: position, overDrop: drop },
+        );
       }}
       onDragLeave={(ev) => {
         ev.stopPropagation();
@@ -251,9 +284,9 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
         ev.preventDefault();
         ev.stopPropagation();
         onDrop(dragState.dragged, heading, dragState.overPosition ?? "before");
-        setDragState({ dragged: null, overNode: null, overPosition: null });
+        setDragState({ dragged: null, overNode: null, overPosition: null, overDrop: null });
       }}
-      onDragEnd={() => setDragState({ dragged: null, overNode: null, overPosition: null })}
+      onDragEnd={() => setDragState({ dragged: null, overNode: null, overPosition: null, overDrop: null })}
     >
       <span
         title={heading.included
@@ -271,7 +304,7 @@ function Heading({ heading, dragState, setDragState, onDrop, activePos, branch }
 
 export const TableOfContents = ({ compact = false }) => {
   const { headings, outlineHeadings, editorView, options, text, userSettings, activeSection } = useContext(MystState);
-  const [dragState, setDragState] = useState({ dragged: null, overNode: null, overPosition: null });
+  const [dragState, setDragState] = useState({ dragged: null, overNode: null, overPosition: null, overDrop: null });
   const panel = useRef(null);
   const activePos = activeSection?.value ?? null;
 
@@ -288,6 +321,25 @@ export const TableOfContents = ({ compact = false }) => {
     },
     [headings.value, outlineHeadings?.value, numberingEnabled],
   );
+
+  /**
+   * The tree a move works on: the one the panel displays, with the headings
+   * of included files taken out, subtrees and all.
+   *
+   * The same tree as the entries under the hand, and deliberately so. Pairing
+   * the displayed tree with the editor's own by character offset is what
+   * broke: after one move the editor's tree came back empty, no offset paired
+   * with anything, and every further drag was refused without a word. The
+   * panel's tree is built by the render from the document's text, which is
+   * also the text the move rewrites, so the two cannot drift apart.
+   */
+  const moveTree = useMemo(() => {
+    const keep = (nodes) =>
+      (nodes ?? [])
+        .filter((n) => !n.included && typeof n.pos === "number")
+        .map((n) => ({ ...n, children: keep(n.children) }));
+    return keep(numberedHeadings);
+  }, [numberedHeadings]);
 
   /**
    * The bookmarks of the document, read from its text.
@@ -393,25 +445,54 @@ export const TableOfContents = ({ compact = false }) => {
     // of these exists in it.
     if (draggedNode.included || targetNode.included) return;
 
-    // The panel displays the merged tree, while the move works on the editor's
-    // own: the nodes are different objects, and everything below compares by
-    // identity. They are paired by character offset, which is the same value
-    // in both trees for a heading of this document.
-    const dragged = findByPos(headings.value, draggedNode.pos);
-    const target = findByPos(headings.value, targetNode.pos);
-    if (!dragged || !target) return;
+    const view = editorView.value;
+    if (!view) return;
 
-    // Restriction aux frères : refuse silencieusement si pas le même parent.
-    const draggedSiblings = findSiblingsArray(headings.value, dragged);
-    const targetSiblings = findSiblingsArray(headings.value, target);
-    if (draggedSiblings !== targetSiblings) return;
+    // The text those positions are offsets into. The signal is what the panel
+    // was built from, so the two agree; the editor's document is what the
+    // change is applied to. They differ only inside the render delay, and a
+    // move computed on one and applied to the other would cut mid-line, so
+    // the gap is waited out rather than papered over.
+    const fullText = text.text.value;
+    if (view.state.doc.toString() !== fullText) {
+      showToast("The document has just changed; give it a moment and drag again.", "error", 4000);
+      return;
+    }
 
-    const newText = moveSectionInText(dragged, target, position, headings.value, text.text.value);
-    editorView.value.dispatch({
-      changes: { from: 0, to: editorView.value.state.doc.length, insert: newText },
-    });
+    const dragged = findByPos(moveTree, draggedNode.pos);
+    const target = findByPos(moveTree, targetNode.pos);
+    if (!dragged || !target) {
+      console.warn("[toc] drop refused: heading not in the outline tree", {
+        dragged: `${draggedNode.pos}:${draggedNode.text}`,
+        target: `${targetNode.pos}:${targetNode.text}`,
+        foundDragged: !!dragged,
+        foundTarget: !!target,
+      });
+      showToast("That heading is no longer where the outline says it is; the move was not made.", "error", 6000);
+      return;
+    }
 
+    // A move is no longer confined to one parent: a subsection can be carried
+    // into another section, and its level follows where it lands. What cannot
+    // be written -- a section dropped inside itself, a depth past h6, a
+    // heading not written with hashes that there is no honest way to shift --
+    // comes back as null, and is said rather than silently dropped: the hand
+    // has just made a gesture and deserves an answer.
+    let newText;
+    try {
+      newText = moveSectionInText(dragged, target, position, moveTree, fullText);
+    } catch (err) {
+      console.error("[toc] move failed", err, { dragged: dragged.pos, target: target.pos, position });
+      showToast(`The move could not be computed: ${err?.message ?? err}`, "error", 8000);
+      return;
+    }
+    if (newText === null) {
+      showToast("That move cannot be written: it would nest a section inside itself, or push a heading past six levels.", "error", 6000);
+      return;
+    }
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: newText } });
   }
+
 
   return (
     <Wrapper compact={compact} ref={panel}>

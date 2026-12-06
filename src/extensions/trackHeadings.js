@@ -1,4 +1,4 @@
-import { syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState, StateField } from "@codemirror/state";
 import { FOLD_MARKER } from "../text";
 
@@ -173,7 +173,18 @@ export function scanHeadings(/** @type {EditorState} */ state) {
  * nothing when it has not.
  */
 function getHeadingsFlat(/** @type {EditorState} */ state) {
-  const tree = syntaxTree(state);
+  let tree = syntaxTree(state);
+  // A document replaced wholesale -- a section dragged in the outline, a file
+  // reloaded -- leaves the background parser at nothing, and the line scanner
+  // below is then asked for the whole document. It is a scanner, not a
+  // parser: on a 58 kB course whose outline was full, it came back with no
+  // heading at all, and everything reading this tree -- the outline's own
+  // moves, the active section -- went blind until the file was reopened. So
+  // the parser is given a moment to catch up first, which costs milliseconds
+  // on a document of that size and nothing at all when the tree is there.
+  if (!tree || tree.length < state.doc.length) {
+    tree = ensureSyntaxTree(state, state.doc.length, 100) ?? tree;
+  }
   if (!tree || tree.length < state.doc.length) return scanHeadings(state);
 
   const headingsFlat = [];
