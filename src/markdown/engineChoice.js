@@ -169,9 +169,12 @@ export function currentChoice(docKey) {
 
 /** Pyodide, plus whatever kernels this machine has. */
 export async function availableInterpreters() {
-  if (!isTauri() || !kernelSettingOn()) return { kernels: [], reason: "le réglage « Use local Jupyter kernel » est éteint" };
-  const { available, kernels, reason } = await installedKernels();
-  return { kernels: available ? kernels : [], reason: available ? "" : reason };
+  if (!isTauri() || !kernelSettingOn()) return { kernels: [], reason: "The « Use local Jupyter kernel » setting is off", detail: "" };
+  const { available, kernels, reason, detail } = await installedKernels();
+  // The sentence and the commands behind it travel together: the menu shows
+  // the first and hangs the second on it, so the short answer is what is
+  // read and the long one is one hover away.
+  return { kernels: available ? kernels : [], reason: available ? "" : reason, detail: available ? "" : (detail ?? "") };
 }
 
 /**

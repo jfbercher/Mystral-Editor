@@ -291,6 +291,7 @@ const DictionaryMenu = ({ options, declared, onClose }) => {
 const InterpreterMenu = ({ docKey, onClose }) => {
   const [kernels, setKernels] = useState(null);
   const [reason, setReason] = useState("");
+  const [detail, setDetail] = useState("");
   const [refused, setRefused] = useState("");
   const current = currentChoice(docKey);
 
@@ -301,6 +302,7 @@ const InterpreterMenu = ({ docKey, onClose }) => {
         if (!alive) return;
         setKernels(found.kernels);
         setReason(found.reason);
+        setDetail(found.detail ?? "");
       })
       .catch(() => alive && setKernels([]));
     return () => {
@@ -324,7 +326,14 @@ const InterpreterMenu = ({ docKey, onClose }) => {
         pyodide
       </button>
       {kernels === null && <div className="menu-title">looking…</div>}
-      {kernels?.length === 0 && <div className="menu-title">{reason || "no kernel found"}</div>}
+      {/* The commands that were tried are on the line rather than in it: a
+          menu says what is the case, and the three shell invocations behind
+          that sentence are for the moment one asks why. */}
+      {kernels?.length === 0 && (
+        <div className="menu-title" title={detail || undefined}>
+          {reason || "no kernel found"}
+        </div>
+      )}
       {kernels?.map((kernel) => (
         <button key={kernel.name} type="button" onClick={() => pick(kernel)}>
           {isActive(kernel.name) ? "\u2022 " : "\u00a0\u00a0"}

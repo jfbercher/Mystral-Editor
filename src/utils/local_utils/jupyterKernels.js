@@ -136,24 +136,54 @@ export async function listJupyterKernels({ timeoutMs = 45000 } = {}) {
     "python -m jupyter kernelspec list --json",
   ];
   const tried = [];
+  // Whether every attempt failed for the one reason that is not a fault:
+  // there is no Jupyter on this machine. A shell says so with code 127 and
+  // "not found", a Windows shell with 9009, and `python -m` with "No module
+  // named". Anything else -- a timeout, an unreadable answer, a Jupyter that
+  // breaks when it runs -- is a different story and must not be told as this
+  // one.
+  const ABSENT = /not found|no module named|not recognized|n'est pas reconnu|introuvable/i;
+  let allAbsent = true;
+
   for (const line of attempts) {
     const { code, stdout, stderr, timedOut } = await runShellLimited(line, { timeoutMs });
     if (timedOut) {
+      allAbsent = false;
       tried.push(`${line} : pas de réponse en ${timeoutMs} ms`);
       continue;
     }
     if (code !== 0 || !stdout.trim()) {
-      tried.push(`${line} : code ${code}${stderr.trim() ? ` — ${stderr.trim().split("\n").slice(-1)[0]}` : ""}`);
+      const last = stderr.trim().split("\n").slice(-1)[0] ?? "";
+      if (!ABSENT.test(last) && code !== 127 && code !== 9009) allAbsent = false;
+      tried.push(`${line} : code ${code}${last ? ` — ${last}` : ""}`);
       continue;
     }
     try {
       const kernels = toKernels(JSON.parse(stdout));
-      return { available: kernels.length > 0, kernels, reason: kernels.length ? "" : "Jupyter est là, mais sans aucun noyau installé", via: line };
+      return {
+        available: kernels.length > 0,
+        kernels,
+        reason: kernels.length ? "" : "Jupyter is installed here, but without any kernel",
+        detail: "",
+        via: line,
+      };
     } catch {
+      allAbsent = false;
       tried.push(`${line} : réponse illisible`);
     }
   }
-  return { available: false, kernels: [], reason: tried.join(" ; ") };
+
+  // One sentence for the menu, where the three commands that were tried read
+  // as a stack trace in a place meant to say what to do next. The commands
+  // themselves are kept in `detail`, which the menu hangs on the line as a
+  // tooltip and which the console probe prints whole: the day a Jupyter is
+  // installed and still not found, that is exactly what has to be read.
+  return {
+    available: false,
+    kernels: [],
+    reason: allAbsent ? "No Jupyter kernel available — Jupyter is not installed here" : "Jupyter did not answer with a list of kernels",
+    detail: tried.join(" ; "),
+  };
 }
 
 // Appelable depuis la console, comme les autres sondes de ce projet :
