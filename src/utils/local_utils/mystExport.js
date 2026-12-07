@@ -31,6 +31,7 @@ import { rewriteFloats } from "./texFloats.js";
 import { rewriteGrids } from "./texGrids.js";
 import { addHighlightPreamble } from "./texHighlight.js";
 import { writePyodideOutputs, refreshPyodideOutputs } from "./pyodideExport.js";
+import { slidesToBeamerSource, beamerFromTex, beamerStandalone, beamerPreamble } from "../../markdown/slideBeamer.js";
 // The two mystmd plugins, embedded in the bundle as text rather than shipped
 // as files: `?raw` means they travel with the application, always of the same
 // version as the editor that writes them, and there is no resource path to
@@ -3317,3 +3318,136 @@ export async function exportSlides(tab) {
     showToast(`Slides export failed: ${err}`, "error", 0);
   }
 }
+
+
+/**
+ * The deck, as LaTeX Beamer.
+ *
+ * An export and not a rendering: what is wanted is a `.tex` to take
+ * elsewhere -- into a larger document, into a colleague's hands -- so the
+ * body is written as its own file, with the frames and nothing else, and a
+ * small standalone wrapper beside it for checking that the thing compiles.
+ *
+ * The work is shared with mystmd rather than taken from it. The document is
+ * rewritten here into Markdown that carries a plain word wherever a frame
+ * opens, pauses or closes; mystmd builds that into LaTeX, doing the part we
+ * have not reimplemented -- maths, citations, cross-references, figures,
+ * tables, the outputs of code cells; and the words are then read back out and
+ * turned into frames. See `markdown/slideBeamer.js`.
+ */
+async function exportSlidesLatexImpl(tab) {
+  const path = tab?.currentFileHandle;
+  if (typeof path !== "string" || !path) {
+    showToast("Save the document first: myst builds a file on disk.", "error", 5000);
+    return;
+  }
+
+  const state = window.myst_editor?.[tab.editorId]?.state;
+  const settings = state?.text?.slideSettings;
+  if (!settings) {
+    showToast("The slide settings are not ready yet; open the slide view and try again.", "error", 6000);
+    return;
+  }
+
+  // The same sequence as every other export: the document on disk is what
+  // myst reads, and saving is also what refreshes the manifest of cell
+  // outputs. See `exportCurrentFileImpl`.
+  if (flushCellEdits(tab)) await new Promise((r) => requestAnimationFrame(r));
+  try {
+    if ((await tab?.saveCurrentDoc?.()) === false) {
+      showToast("The document was not saved, so the export will build the version on disk.", "warning", 8000);
+    }
+  } catch (err) {
+    console.warn("[export] the document could not be saved before exporting:", err);
+  }
+
+  const { readTextFile, writeTextFile, remove } = await import("@tauri-apps/plugin-fs");
+  const dir = dirName(path);
+  const stem = stemOf(path);
+  const source = await readTextFile(path);
+
+  // How much larger than the deck the LaTeX should set its type. 1 keeps the
+  // deck's own proportions; above that is a judgement about the room, since
+  // LaTeX packs the same content into less height than a browser does.
+  const scale = Number(config.export?.beamerScale) > 0 ? Number(config.export.beamerScale) : 1;
+  // The deck's vertical nudges are written against the browser's own
+  // spacing, which LaTeX does not reproduce; see slideBeamer.js.
+  const vspace = config.export?.beamerVspace === true;
+  const { markdown, plan, report } = slidesToBeamerSource(source, settings, { scale, vspace });
+  if (!plan.slides.length) {
+    showToast("This document holds no slide to export.", "error", 6000);
+    return;
+  }
+
+  // Beside the document rather than in a temporary folder: every relative
+  // path in it -- a figure, a bibliography, an include -- is relative to the
+  // document, and myst resolves them from where the file sits.
+  const scratch = `${dir}/${stem}-beamer-src.md`;
+  await writeTextFile(scratch, markdown);
+
+  try {
+    const root = (tab?.editorId && document.getElementById(tab.editorId)?.shadowRoot) || null;
+    await writePyodideOutputs(tab, dir, root);
+  } catch (err) {
+    console.warn("[export] cell outputs could not be written:", err);
+  }
+
+  const builtAt = Date.now();
+  const res = await runMyst(`build ${q(scratch)} --tex`, dir, STATIC_ENV);
+  const out = res.code === 0 ? await resolveExport(`${dir}/${EXPORT_DIR}`, ["tex"], slugify(`${stem}-beamer-src`), builtAt) : null;
+
+  if (!out) {
+    // The scratch file is kept when the build failed: it is what myst was
+    // given, and the first thing to look at.
+    if (res.code !== 0) return reportFailure("myst build --tex", res);
+    const tpl = templateError(res);
+    showToast(tpl ? templateMessage(tpl) : "myst exited without an error but wrote no .tex file.", "error", 0);
+    return;
+  }
+
+  const main = await readTextFile(out);
+  // A split export keeps the body in its own file; the frames are in there,
+  // not in the main one, which holds only the preamble and an \input.
+  const split = texParts(out, main, scratch);
+  const texBody = split?.body ? await readTextFile(split.body) : main;
+
+  const { body, frames, problems, titlePage } = beamerFromTex(texBody, plan);
+  const bodyPath = `${dir}/${stem}-beamer-body.tex`;
+  const wrapPath = `${dir}/${stem}-beamer.tex`;
+  // What mystmd put before \begin{document}: the packages the body needs,
+  // which the wrapper has to carry for the check to mean anything. Its
+  // \documentclass is dropped -- this one is a beamer.
+  const raw = main.includes("\\begin{document}")
+    ? main.slice(0, main.indexOf("\\begin{document}")).replace(/\\documentclass[^\n]*\n/, "")
+    : "";
+  // Less what a document class decides for itself: mystmd writes its preamble
+  // for an article of its own choosing, and a beamer given that article's
+  // page geometry falls over before it prints a frame.
+  const { preamble, dropped: dropped4Class } = beamerPreamble(raw);
+  await writeTextFile(bodyPath, body);
+  await writeTextFile(wrapPath, beamerStandalone(`${stem}-beamer-body`, plan, { preamble, titlePage }));
+  await remove(scratch).catch(() => {});
+
+  if (problems.length) {
+    console.error("[export] beamer:", problems);
+    showToast(`The Beamer export is not right: ${problems.join(" ; ")}. The LaTeX was written all the same.`, "error", 0);
+    return;
+  }
+
+  const notes = [
+    `${frames} frame${frames === 1 ? "" : "s"}`,
+    report.pauses ? `${report.pauses} pause${report.pauses === 1 ? "" : "s"}` : null,
+    report.hidden ? `${report.hidden} hidden slide${report.hidden === 1 ? "" : "s"} left out` : null,
+    report.nudges ? `${report.nudges} vertical nudge${report.nudges === 1 ? "" : "s"} left to LaTeX` : null,
+  ].filter(Boolean);
+  const dropped = report.dropped.length ? ` Not carried over: ${report.dropped.join(", ")}.` : "";
+  const packages = dropped4Class.length ? ` Left out of the preamble, being the class's own business: ${dropped4Class.join(", ")}.` : "";
+  showToast(
+    `${stem}-beamer-body.tex written beside the document — ${notes.join(", ")}.` +
+      ` ${stem}-beamer.tex wraps it for a test compile.${dropped}${packages}`,
+    "success",
+    0,
+  );
+}
+
+export const exportSlidesLatex = reported("Beamer export", exportSlidesLatexImpl);

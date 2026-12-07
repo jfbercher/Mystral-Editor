@@ -153,11 +153,49 @@ export function splitTextForSlides(text, { cutAtHeading = 0, marker = "both" } =
   const rest = src.slice(head.length);
 
   const level = Math.max(0, Math.min(6, Number(cutAtHeading) || 0));
-  const re = level
-    ? new RegExp(`(?=\\n${MARKER}(?:\\n|$))|(?=\\n#{1,${level}} )`, "g")
-    : new RegExp(`(?=\\n${MARKER}(?:\\n|$))`, "g");
+  const cuts = new RegExp(`^(?:${MARKER})$` + (level ? `|^#{1,${level}} ` : ""));
 
-  const parts = rest.split(re);
+  // Line by line rather than by one regular expression over the whole text,
+  // because a cut has to know where it is. A fenced block is content: the
+  // `# Choix de m` of a Python cell is a comment, not a heading, and a `---`
+  // inside an example is a rule someone is showing. Cut there and a slide
+  // ends in the middle of a listing -- which is what happened, with the
+  // frame closing inside the code and the comment becoming the next slide's
+  // title. The editor's own heading scanner has always skipped these
+  // regions; this one did not.
+  //
+  // The cut falls on the newline *before* the marker, which is what the
+  // lookahead used to do: every piece but the first therefore opens with a
+  // newline, and the pieces still concatenate back to the original text.
+  const FENCE = /^[ \t]{0,3}(`{3,}|~{3,}|:{3,})/;
+  const lineStarts = [];
+  for (let i = 0, at = 0; at <= rest.length; i += 1) {
+    lineStarts.push(at);
+    const nl = rest.indexOf("\n", at);
+    if (nl === -1) break;
+    at = nl + 1;
+  }
+
+  const parts = [];
+  let from = 0;
+  let fence = null;
+  for (const start of lineStarts) {
+    const end = rest.indexOf("\n", start);
+    const line = rest.slice(start, end === -1 ? undefined : end);
+    const open = FENCE.exec(line);
+    if (fence) {
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
+      continue;
+    }
+    if (open) {
+      fence = open[1];
+      continue;
+    }
+    if (start === 0 || !cuts.test(line)) continue;
+    parts.push(rest.slice(from, start - 1));
+    from = start - 1;
+  }
+  parts.push(rest.slice(from));
 
   // A marker and a heading can fall in the same place -- `---` followed by
   // `## Topic` while the deck also cuts at headings -- and the text between
@@ -165,7 +203,13 @@ export function splitTextForSlides(text, { cutAtHeading = 0, marker = "both" } =
   // slide: empty, numbered, and baffling. Such a piece is folded into the one
   // it opens, so the two cuts count as the one the author made, and the
   // pieces still concatenate back to the original text.
-  const bare = (piece) => new RegExp(`^\\n?${MARKER}\\n*$`).test(piece);
+  //
+  // "Nothing else" includes the settings written under the marker. They are
+  // the head of the slide the marker opens, and a deck that also cuts at
+  // headings used to leave them on an empty slide of their own while the
+  // content they were meant for went to the next one -- so a centred slide
+  // was not centred, and the deck gained a blank page nobody wrote.
+  const bare = (piece) => new RegExp(`^\\n?${MARKER}\\n(?:[ \\t]*%[^\\n]*\\n|[ \\t]*\\n)*$`).test(piece) || new RegExp(`^\\n?${MARKER}\\n*$`).test(piece);
   const out = [];
   let pending = "";
   for (const part of parts) {

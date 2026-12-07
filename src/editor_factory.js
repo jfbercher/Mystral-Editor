@@ -234,6 +234,11 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
           ...(inSlides
             ? [
                 {
+                  id: "export-slides-tex",
+                  text: "📐 Export slides (LaTeX Beamer)",
+                  action: async () => { await mystExport.exportSlidesLatex(tab); },
+                },
+                {
                   id: "export-slides-html",
                   // Also the way to a PDF: the exported file opens in the
                   // browser, which prints it as a deck. See docs/slides.md.

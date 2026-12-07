@@ -65,6 +65,8 @@ One rule to learn, and it is markdown's own, not ours: **a blank line before the
 
 A document written before any of this can be cut without touching it: `slides.cutAtHeading: 2` in `config.json` also starts a slide at every `h1` and `h2`. Explicit markers always cut, whatever that setting says.
 
+Nothing inside a fenced block cuts anything. A `# Choix de m` in a Python cell is a comment, a row of dashes in an example is a rule someone is showing, and a `:::{note}` holding a heading is still one admonition. Only what the document says at its own level divides it.
+
 ## The view
 
 ### Notes and bibliography
@@ -379,6 +381,26 @@ While the slide view is open, the 📦 menu carries one more entry:
 Nothing is loaded from anywhere: the stylesheet, the theme and the navigation are all inside the file. The navigation is about seventy lines, which is the point — a deck that needs two hundred kilobytes of library to turn its own pages is a deck that stops working the day the library does.
 
 The **code cells are frozen**: the code as text, the output as it last stood. Neither Pyodide nor CodeMirror is embedded, and that is deliberate — Pyodide is tens of megabytes of wasm plus its packages, which a file sent by email does not carry, and loading it from a CDN would only move the problem to a room with no network. The live cells stay in the editor, which is where the demonstration happens. An export is an export, and says so.
+
+### LaTeX (Beamer)
+
+**Export slides (LaTeX Beamer)** writes two files beside the document. `<name>-beamer-body.tex` holds the frames and nothing else, which is the one to take elsewhere -- into a larger LaTeX document, or into a colleague's hands. `<name>-beamer.tex` wraps it in a minimal `beamer` document that `\input`s the body, so that the result can be compiled to see whether it holds together; it is a check, not a theme.
+
+It is an export and not a rendering. The HTML export above is what gives a faithful deck; this one gives LaTeX that someone else can edit. Two renderers mean two layouts: a slide that fits here can overflow in Beamer, because line breaking, list spacing and font metrics are LaTeX's own. The slide view's overflow warning measures a box LaTeX knows nothing about.
+
+The work is shared with mystmd rather than taken from it. The document is rewritten into Markdown carrying a plain word wherever a frame opens, pauses or closes; mystmd builds that into LaTeX -- maths, citations, cross-references, figures, tables and the outputs of code cells, all of which it already does well; and those words are read back out and turned into frames. The intermediate file is removed when the build succeeds and kept when it fails, since it is the first thing to look at.
+
+What travels: the cuts, from `+++`, `---` or a heading when the deck cuts at headings, each becoming a `frame`; the heading that opens a slide, becoming its `\frametitle`; the fragments `++++` and `----`, becoming `\pause`; `% verticalAlign`, becoming the frame's `[t]` or `[c]`; `% fontSize`, becoming a `\fontsize` for that frame's body; and `% hidden`, which leaves the slide out. A frame holding verbatim text is declared `fragile`, without which LaTeX stops at the first code block.
+
+Sizes are converted through the width: a 1280px deck becomes Beamer's 160mm, so a pixel is worth 0.356pt and the usual 28px body text comes out at 10pt, close to Beamer's own 11pt. The deck's own size is carried by the wrapper's document class, rounded to one of the few sizes Beamer takes, so that the body imposes none on a document it is dropped into. `export.beamerScale` magnifies all of it: LaTeX packs the same content into less height than a browser does, and a deck that filled its slides can leave the page half empty.
+
+The wrapper's preamble is mystmd's own, less what a document class decides for itself. `arxiv` sets its own page geometry and falls out with `geometry`, which beamer has already settled; `hyperref`, `xcolor` and `graphicx` are beamer's, and loading one again with options of its own is the classic option clash; `enumitem` has nothing left to do, resumed lists being written with the counter. What was left out is named in the message at the end.
+
+The vertical nudges do not travel, and that is deliberate rather than a gap. A `% slide-vspace` is written against this view's own spacing — a slide is a flex column whose margins do not collapse, so a paragraph's bottom margin and the next block's top margin add up, and a `-1em` is what cancels that addition. LaTeX never made that addition, so the same nudge takes a whole line out of spacing that is already tight: carried faithfully, it acts twice. How many were left out is said at the end, and `export.beamerVspace: true` carries them anyway.
+
+What else does not travel is said in the same message rather than left to be discovered: the header and footer lines, slide backgrounds, transitions, the progress bar, `titleTop`, `slideTop`, `captionFontSize`, `codeMaxHeight` and the slide padding. The laser, the clock and the panorama belong to the projection and have no meaning in a file.
+
+The export checks itself before saying it worked: one `frame` per slide that is not hidden, and not one marker left in the LaTeX. A marker that survived would mean a paragraph of ours came out somewhere the second pass did not look, and the frame it belonged to would be wrong -- so the count is reported instead of the success.
 
 ### The PDF  
 

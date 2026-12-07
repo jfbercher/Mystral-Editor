@@ -513,6 +513,26 @@ export const DEFAULT_CONFIG = {
     // plain name works as long as it is on the PATH of your shell profile;
     // set an absolute path here if it is installed somewhere unusual.
     mystPath: "myst",
+    // How much larger than the deck the Beamer export sets its type.
+    //
+    // 1 keeps the deck's own proportions: the conversion goes through the
+    // width -- a 1280px slide becomes Beamer's 160mm, so a pixel is worth
+    // 0.356pt -- and type that fills a slide on screen is the same share of
+    // the page on paper. LaTeX sets more tightly than a browser, with less
+    // leading and closer lists, so the same content leaves the page emptier
+    // than the slide was. Whether that wants correcting is a judgement about
+    // the room rather than a measurement, so it is a number here: 1.25 is a
+    // reasonable place to start if the pages look half empty.
+    beamerScale: 1,
+    // Whether the deck's "% slide-vspace" nudges are carried into the Beamer
+    // export. They are not, by default, and the reason is not a matter of
+    // scale: a nudge is written against the slide view's own spacing, where
+    // a chunk is a flex column whose margins do not collapse -- a paragraph's
+    // bottom margin and the next block's top margin add up, and a "-1em" is
+    // what cancels that addition. LaTeX never made it, so the same nudge
+    // lands on spacing that is already tight and takes a whole line out of
+    // it. Set to true to carry them anyway, scaled like the rest.
+    beamerVspace: false,
     // Interpreter myst must run under. mystmd is a node script whose shebang
     // resolves `node` through the PATH, and the PATH of a login shell is not
     // the one your terminal shows: leave this empty and the editor looks for
