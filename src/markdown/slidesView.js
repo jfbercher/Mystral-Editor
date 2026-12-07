@@ -632,9 +632,38 @@ export function attachSlideView(preview, getSettings = () => null) {
       // fixed height and hides what spills, so the difference is exactly what
       // the audience would not see. Two pixels of tolerance, because a border
       // and a sub-pixel line height are not an overflow.
-      const over = el.scrollHeight > el.clientHeight + 2;
+      const spill = el.scrollHeight - el.clientHeight;
+      const over = spill > 2;
       if (over) el.dataset.slideOverflow = "1";
       else delete el.dataset.slideOverflow;
+
+      // The footer belongs to the slide's frame, so a slide too full must not
+      // carry it out of the box with the page number on it.
+      //
+      // How far it has been carried is measured on the footer itself rather
+      // than worked out from the box. The first attempt took the spill above
+      // -- scrollHeight minus clientHeight -- which assumes that figure
+      // counts the bottom padding and the whole of what hangs below: true in
+      // Chromium, and not in the engine the application runs on, where the
+      // footer came back too low or not at all. offsetTop and offsetHeight
+      // say where the element is, in layout pixels that neither the slide's
+      // scale nor the pull itself disturbs, so there is nothing left to
+      // assume and no feedback loop either.
+      //
+      // Set on the slide and not on the footer, though the footer is what
+      // reads it: `furnish` writes the footer's whole style attribute from
+      // the template, and it runs again on every tick of a clock in the
+      // furniture -- once a second, without measuring anything. A pull
+      // written there lasted until the next tick and the footer then left
+      // the slide again, which is the bug this line is replacing. A custom
+      // property inherits, so the slide can carry it and nothing rewrites
+      // the slide's own attribute between two renders.
+      const footer = el.querySelector(":scope > .slide-footer");
+      if (footer) {
+        const padBottom = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+        const past = footer.offsetTop + footer.offsetHeight - (el.clientHeight - padBottom);
+        el.style.setProperty("--slide-footer-pull", past > 1 ? `${Math.round(past)}px` : "0px");
+      }
     });
 
     if (centred) preview.classList.remove("measuring-slides");

@@ -1162,9 +1162,63 @@ const SlideStyles = css`
     margin-bottom: var(--slide-header-push, 0.7em);
   }
   & > html-chunk > .slide-footer {
-    /* Pinned to the foot whatever the content above it does. */
+    /* Pinned to the foot whatever the content above it does. The auto margin
+       does that while there is room; the pull below does it when there is
+       none.
+
+       A slide is a frame, and its footer belongs to the frame rather than to
+       the text: a slide too full used to push the footer out of the box and
+       the page number went with it -- the one thing on the slide that must
+       never be lost, since it is what the audience and the speaker count by.
+
+       The translation comes from slidesView, which measures on the footer
+       itself how far its bottom sits past the bottom of the content and
+       pulls it back by that much, laying it on the edge. The element stays
+       in the flow, so its height still counts towards the overflow and the
+       warning still fires; only the painting moves. The property is carried
+       by the slide rather than by the footer, since the furniture rewrites
+       the footer's style attribute on every clock tick.
+
+       Written as a transform rather than as sticky positioning, which was the
+       obvious answer and the wrong one: the chunk is both the scroll
+       container and the element carrying the scale, and sticky inside a
+       transformed scroller is not read the same way by every engine -- in
+       WebKit the footer landed at half the slide's height, which is the
+       scale, while Chromium placed it correctly. A transform of our own
+       number depends on no such reading.
+
+       Its own background, so that the text it now covers does not read
+       through it -- the same the chunk paints, including a slide that sets
+       one for itself. As a colour and not as the shorthand: the progress bar
+       above is a background-image on this very element, and the shorthand
+       would have reset it to none. */
     margin-top: auto;
     padding-top: 0.4em;
+    transform: translateY(calc(-1 * var(--slide-footer-pull, 0px)));
+    background-color: var(--slide-bg, var(--panel-bg));
+  }
+
+  /* Pulled over the text, the footer has to be read against it. The
+     furniture is drawn at 0.7 so as not to compete with the slide; on a
+     slide that does not fit, the number is the thing that must still be
+     legible, and its background only masks what is behind it at the opacity
+     the whole element carries. So the fade is dropped exactly there. */
+  & > html-chunk[data-slide-overflow] > .slide-footer {
+    opacity: 1;
+  }
+
+  /* The last block of a slide has nobody to separate itself from: the footer
+     brings its own gap, in the padding above its rule. Its bottom margin was
+     added on top of that, which made the space above the footer depend on
+     what the slide happened to end with -- a paragraph, a list, a grid, each
+     with its own -- and, on a full slide, pushed the footer out of the box
+     for a gap no one asked for. Measured on a 23pt deck: a grid ending at
+     684px of a 722px content box, a 32px footer, and 30.66px of that margin
+     between them, which is a three-pixel overflow caused by a thirty-pixel
+     margin. Margins do not collapse in a flex column, so this has to be said
+     rather than assumed. */
+  & > html-chunk > *:has(+ .slide-footer) {
+    margin-bottom: 0;
   }
 
   /* The badge in the corner steps aside when the footer carries the number. */
