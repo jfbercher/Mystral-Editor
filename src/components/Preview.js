@@ -1015,6 +1015,22 @@ const SlideStyles = css`
     height: 0;
   }
 
+  /* What the nudge pulls up has to stay the thing under the pointer.
+     A block of display maths carries position: relative on its .katex-html,
+     and a positioned element paints above the in-flow ones that follow it
+     whatever the document order says -- so a paragraph pulled into its box
+     was painted over, and the citation in it stopped answering the hover.
+     Measured on a formula with a fraction and a long arrow, counting the
+     pixels of the citation's line that open its popup, out of seventeen:
+     sixteen at -1em, ten from the seventh pixel down at -1.5em, two at -2em,
+     none at -2.5em -- the trigger walking down the line as the nudge grows,
+     which is what one sees. With the two declarations below, sixteen in
+     every case. */
+  .myst-slide-vspace + * {
+    position: relative;
+    z-index: 1;
+  }
+
   & > html-chunk > :is(h1, h2, h3, h4, h5, h6):first-child,
   & > html-chunk > .slide-header + :is(h1, h2, h3, h4, h5, h6),
   & > html-chunk > hr.slide-break + :is(h1, h2, h3, h4, h5, h6),
