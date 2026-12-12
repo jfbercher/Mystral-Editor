@@ -1,9 +1,9 @@
 import MarkdownIt from "markdown-it";
 import { Directive, directivePlugin, Role, rolePlugin, rolesDefault } from "markdown-it-docutils";
 import { escapeRE } from "markdown-it/lib/common/utils";
-import { Cite } from "../markdown/bibliography"
-import { EvalRole } from "../markdown/markdownPyodide"
-import { IndexRole } from "./markdownIndex.js"
+import { Cite } from "../markdown/bibliography";
+import { EvalRole } from "../markdown/markdownPyodide";
+import { IndexRole } from "./markdownIndex.js";
 
 /**
  * @typedef {{
@@ -185,7 +185,7 @@ const wrappingRoleOld = (tag, className) =>
       const open = new this.state.Token(`${tag}_open`, tag, 1);
       if (className) open.attrSet("class", className);
       const text = new this.state.Token("text", "", 0);
-      text.content = content;  //state.md.inline.parse
+      text.content = content; //state.md.inline.parse
       const close = new this.state.Token(`${tag}_close`, tag, -1);
       return [open, text, close];
     }
@@ -199,19 +199,13 @@ const wrappingRole = (tag, className) =>
       if (className) open.attrSet("class", className);
 
       const children = [];
-      this.state.md.inline.parse(
-        content,
-        this.state.md,
-        {},
-        children
-      );
+      this.state.md.inline.parse(content, this.state.md, {}, children);
 
       const close = new this.state.Token(`${tag}_close`, tag, -1);
 
       return [open, ...children, close];
     }
   };
-
 
 /** Small caps have no element of their own: a class, styled in preview.css. */
 const SmallCaps = wrappingRole("span", "smallcaps");
@@ -333,9 +327,9 @@ export function stripMystComments(src) {
       if (!fence) {
         fence = { char, len: ticks.length };
       } else if (char === fence.char && ticks.length >= fence.len && rest.trim() === "") {
-        fence = null;   // a closing fence carries no info string
+        fence = null; // a closing fence carries no info string
       }
-      continue;         // a fence line is never a comment
+      continue; // a fence line is never a comment
     }
     if (fence) continue;
     if (/^[ \t]*%/.test(line)) {
@@ -373,7 +367,15 @@ export function stripMystComments(src) {
     // mean two mechanisms.
     //
     // Checked before the three-plus case, which would otherwise match it.
-    if (/^[ \t]*\+{4,}[ \t]*$/.test(line)) lines[i] = ""; //lines[i] = "----";
+    //
+    // Erasing it instead -- which is what was done for a while, so that no
+    // rule showed in the continuous preview -- took the marker out of the
+    // rendered document altogether, and with it the reveal: the fragments of
+    // a slide are read from the `hr` elements it holds, so a `++++` that
+    // renders nothing divides nothing, and no number appeared in the margin.
+    // The rule is hidden in the continuous preview by the stylesheet instead,
+    // where hiding it costs nothing and loses nothing.
+    if (/^[ \t]*\+{4,}[ \t]*$/.test(line)) lines[i] = "----";
     // Cell separations from an ipynb conversion, and -- in slide mode -- the
     // marker that opens a slide. Erased rather than rendered: the cut is read
     // from the source, so nothing is needed here, and a visible rule across
@@ -387,8 +389,8 @@ export function stripMystComments(src) {
 /** The comments `stripMystComments` renders rather than erases. */
 const MARKER_LINE = /^<div class="myst-(?:slide-vspace|caption-size)" (?:style|data-caption-font)="[^"]*"><\/div>$/;
 
-const mystComments = markdownIt => {
-  markdownIt.core.ruler.before("block", "myst_comments", state => {
+const mystComments = (markdownIt) => {
+  markdownIt.core.ruler.before("block", "myst_comments", (state) => {
     state.src = stripMystComments(state.src);
   });
 
@@ -447,4 +449,4 @@ const mystComments = markdownIt => {
   });
 };
 
-export { markdownReplacer, useCustomRoles, useCustomDirectives,  mystComments  };
+export { markdownReplacer, useCustomRoles, useCustomDirectives, mystComments };

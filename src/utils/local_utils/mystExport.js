@@ -24,7 +24,7 @@ import { findProofLabels } from "../../markdown/scanProofLabels.js";
 import { scanAdmonitions } from "./scanAdmonitions.js";
 import { framedBlocks, pairAdmonitions, rewriteAdmonitions } from "./texAdmonitions.js";
 import { repairProofLabels } from "./texProofLabels.js";
-import { separateEnvironments, restoreShortCaptions, stripQuizListings } from "./texTidy.js";
+import { separateEnvironments, restoreShortCaptions, stripQuizListings, stripSlideBreaks } from "./texTidy.js";
 import { readRule } from "../shortCaption.js";
 import { LOGIN_SHELL, WINDOWS_SHELL, windowsScript, shq, q, runShell as runShellWithEnv } from "./shell.js";
 import { rewriteFloats } from "./texFloats.js";
@@ -32,6 +32,7 @@ import { rewriteGrids } from "./texGrids.js";
 import { addHighlightPreamble } from "./texHighlight.js";
 import { writePyodideOutputs, refreshPyodideOutputs } from "./pyodideExport.js";
 import { slidesToBeamerSource, beamerFromTex, beamerStandalone, beamerPreamble } from "../../markdown/slideBeamer.js";
+import { thematicBreaksIn, resolveSlideSettings } from "../../markdown/slideCut.js";
 // The two mystmd plugins, embedded in the bundle as text rather than shipped
 // as files: `?raw` means they travel with the application, always of the same
 // version as the editor that writes them, and there is no resource path to
@@ -1753,11 +1754,24 @@ async function postProcessTexFile(texPath, sourcePath) {
   // it out earlier would shift every pairing the passes above counted on.
   const quizzes = stripQuizListings(floats.text);
   if (quizzes.removed) console.debug(`[export] ${quizzes.removed} quiz listing(s) removed from the .tex`);
+  // The slide cuts and fragment markers, which mystmd read as thematic breaks
+  // and `myst-to-tex` wrote as a centred rule: a line across the printed page
+  // at every cut. Read from the source, since the `.tex` writes every break
+  // the same way, and paired in order -- see `stripSlideBreaks`. Here rather
+  // than in the deck's own export: a document written as a deck is exported
+  // to PDF and to Word like any other, and the rules showed there.
+  const marker = resolveSlideSettings(effectiveFrontmatter(source), config.slides).marker;
+  const breaks = stripSlideBreaks(quizzes.text, thematicBreaksIn(expansion.text, { marker }));
+  if (breaks.removed) console.debug(`[export] ${breaks.removed} slide break(s) removed from the .tex`);
+  if (!breaks.ok) {
+    console.warn("[export] slide breaks left in the .tex:", breaks.reason);
+    showToast(`The slide cuts were left in the .tex: ${breaks.reason}.`, "warning", 8000);
+  }
   // Last of all: it adds a preamble rather than rewriting the body, so it has
   // nothing to disturb and nothing that could be disturbed by the passes
   // above -- and it has to see the `\hl` the marks plugin wrote, wherever
   // they ended up.
-  const marks = addHighlightPreamble(quizzes.text);
+  const marks = addHighlightPreamble(breaks.text);
   await writeTextFile(bodyPath, separateEnvironments(marks.text));
 
   // In a multi-file export the body carries no preamble; the packages and the

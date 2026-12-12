@@ -374,6 +374,8 @@ A slide can of course overflow if a cell's output turns out longer than expected
 
 ## Exporting  
 
+A document cut into slides is still an ordinary document, and the 📦 menu's PDF, LaTeX and Word exports build it as one. The cut markers themselves do not travel: `+++` and `++++` are block breaks to mystmd, which writes nothing for them, while `---` and `----` are thematic breaks, which `myst-to-tex` writes as a centred rule -- a line across the printed page at every cut. The editor takes those out of the `.tex` it post-processes, reading the markers from the source, since in the `.tex` every break looks the same. A rule you asked for is kept: `***` and `___` are never cut markers, and a `---` is kept as well when `slides.marker: plus` has left the dashes free. A document whose breaks cannot be paired one for one -- a thematic break inside an indented code block, which nothing here detects -- is left as mystmd wrote it, with a message saying so, rather than risk taking out the wrong line. In a Word export the rules remain, that file having no such pass.
+
 While the slide view is open, the 📦 menu carries one more entry: 
 
 **Export slides (HTML)** writes one standalone file into `_build/exports` and opens it in your browser. It is also how you get a PDF — see below. It opens as a deck: one slide at a time, filling the window, with the same keys as the presentation — and `f` for fullscreen, since there is no editor around it to ask. The slide number is kept in the address, so a link can point at a slide.

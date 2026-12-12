@@ -73,6 +73,25 @@ export const MdStyles = css`
     border: 0 none;
   }
 
+  /* A fragment marker -- "----", or "++++" which is rewritten to it -- divides
+     the reveals of a slide and says nothing about a continuous document. Drawn
+     here as an ordinary rule it would be a line nobody asked for, and a line
+     that cuts in two the list it was written inside. So it is hidden outside
+     the deck, and the list it cut is given back the spacing of the single list
+     it was written as, as the slide view does. The slide view restyles the
+     same element as the numbered marker drawn in the slide's left padding. */
+  hr.fragment-break {
+    display: none;
+  }
+
+  hr.fragment-break + :is(ul, ol) {
+    margin-top: 0;
+  }
+
+  :is(ul, ol):has(+ hr.fragment-break) {
+    margin-bottom: 0;
+  }
+
   code,
   pre {
     border-radius: var(--border-radius);
@@ -103,20 +122,19 @@ export const MdStyles = css`
     display: none;
   }
 
+  /* NEW VERSION */
+  // ============================================================
+  // ADMONITIONS
+  // ============================================================
 
-    /* NEW VERSION */
-// ============================================================
-// ADMONITIONS
-// ============================================================
+  aside.admonition,
+  details.admonition {
+    display: block;
+    border-radius: var(--border-radius);
+    border: var(--border-2) solid var(--green-500);
+    margin-bottom: 16px;
 
-aside.admonition,
-details.admonition {
-  display: block;
-  border-radius: var(--border-radius);
-  border: var(--border-2) solid var(--green-500);
-  margin-bottom: 16px;
-
-  /* A floated figure inside the box has to be contained by it. A plain block
+    /* A floated figure inside the box has to be contained by it. A plain block
      is not a block formatting context, so a figure taller than the text beside
      it was drawn straight through the bottom border -- the box being sized by
      its text alone.
@@ -126,21 +144,21 @@ details.admonition {
      own display, and an empty block at the end of the box disturbs nothing.
      (No backticks in here: this stylesheet lives in a template literal, and
      one of them ends it.) */
-  &::after {
-    content: "";
-    display: block;
-    clear: both;
-  }
+    &::after {
+      content: "";
+      display: block;
+      clear: both;
+    }
 
-  /* The inset of everything the box holds, title included.
+    /* The inset of everything the box holds, title included.
      Proportional, not in pixels: a list marker is drawn outside the padding
      box and is sized in em, so it eats into this inset. A fixed inset stayed
      put while the marker grew with the zoom, until the marker had eaten the
      ten pixels and the bullets came out through the border. 0.625em is those
      same ten pixels at the default size, and keeps being them afterwards. */
-  --admonition-inset: 0.625em;
+    --admonition-inset: 0.625em;
 
-  /* The room a list keeps for its marker, on top of the inset.
+    /* The room a list keeps for its marker, on top of the inset.
 
      It cannot be made exact. A marker set outside sits in a box the browser
      sizes itself, and part of that width does not follow the font: whatever
@@ -158,20 +176,20 @@ details.admonition {
 
      Tune this one number if the markers look too far in or too far out; the
      inset above is not the one to touch. */
-  --admonition-marker: 1.625em;
+    --admonition-marker: 1.625em;
 
-  // Contenu interne
-  .admonition {
-    margin: 0 22px 14px 22px;
-  }
+    // Contenu interne
+    .admonition {
+      margin: 0 22px 14px 22px;
+    }
 
-  // Texte
-  & > p {
-    padding: var(--admonition-inset);
-    margin-bottom: 0;
-  }
+    // Texte
+    & > p {
+      padding: var(--admonition-inset);
+      margin-bottom: 0;
+    }
 
-  /* The box's inset was carried by the paragraphs alone. Anything else placed
+    /* The box's inset was carried by the paragraphs alone. Anything else placed
      directly in an admonition -- a list, a quote, a table, a code block -- got
      none of it and sat against the border, and had no air above it when
      nothing preceded it. The inset belongs to the content, whatever the
@@ -179,56 +197,56 @@ details.admonition {
 
      The lists keep room for their markers on top of the inset; see
      --admonition-marker above. */
-  & > ul,
-  & > ol {
-    padding-left: calc(var(--admonition-inset) + var(--admonition-marker));
-    padding-right: var(--admonition-inset);
-  }
+    & > ul,
+    & > ol {
+      padding-left: calc(var(--admonition-inset) + var(--admonition-marker));
+      padding-right: var(--admonition-inset);
+    }
 
-  & > blockquote,
-  & > table,
-  & > pre,
-  & > dl {
-    margin-left: var(--admonition-inset);
-    margin-right: var(--admonition-inset);
-  }
+    & > blockquote,
+    & > table,
+    & > pre,
+    & > dl {
+      margin-left: var(--admonition-inset);
+      margin-right: var(--admonition-inset);
+    }
 
-  /* First in the box, under the title: the paragraphs' own top padding is
+    /* First in the box, under the title: the paragraphs' own top padding is
      what spaces the others, and the first child has nothing above it. */
-  & > header + :is(ul, ol, blockquote, table, pre, dl),
-  & > summary.admonition-title + :is(ul, ol, blockquote, table, pre, dl) {
-    margin-top: var(--admonition-inset);
-  }
+    & > header + :is(ul, ol, blockquote, table, pre, dl),
+    & > summary.admonition-title + :is(ul, ol, blockquote, table, pre, dl) {
+      margin-top: var(--admonition-inset);
+    }
 
-  // ==========================================================
-  // HEADER <aside> / SUMMARY <details>
-  // ==========================================================
+    // ==========================================================
+    // HEADER <aside> / SUMMARY <details>
+    // ==========================================================
 
-  & > header,
-  & > summary.admonition-title {
-    /* Same inset as the body, so the title stays aligned with the text under
+    & > header,
+    & > summary.admonition-title {
+      /* Same inset as the body, so the title stays aligned with the text under
        it at any zoom. */
-    padding: var(--admonition-inset);
-    color: white;
-    font-weight: bold;
-    background: var(--green-500);
-    display: flex;
-    align-items: center;
-  }
-
-  // ==========================================================
-  // ASIDE
-  // ==========================================================
-
-  & > header {
-    &::before {
-      margin-right: 0.3em;
+      padding: var(--admonition-inset);
+      color: white;
+      font-weight: bold;
+      background: var(--green-500);
       display: flex;
       align-items: center;
     }
-  }
 
-  /* The icon, sized in em so that it follows the type.
+    // ==========================================================
+    // ASIDE
+    // ==========================================================
+
+    & > header {
+      &::before {
+        margin-right: 0.3em;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    /* The icon, sized in em so that it follows the type.
 
      Each kind of admonition sets its own icon below. They used to be a
      content: url() holding an SVG that declares width='16' height='16',
@@ -248,256 +266,252 @@ details.admonition {
 
      (No back-quotes in this comment: a styled component is a tagged
      template, and one would close it.) */
-  & > header::before,
-  & > summary.admonition-title::before {
-    width: 1em;
-    height: 1em;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-    flex: none;
-  }
-
-  // ==========================================================
-  // DETAILS
-  // ==========================================================
-
-  & > summary.admonition-title {
-    cursor: pointer;
-    list-style: none;
-     gap: 5px;
-
-    // Firefox / navigateurs modernes
-    &::marker {
-      display: none;
-      content: "";
-    }
-
-    // Chrome / Safari
-    &::-webkit-details-marker {
-      display: none;
-    }
-
-    // Chevron
-    &::after {
-      content: "❯";
-      margin-left: auto;
-      transition: transform 0.2s ease;
-    }
-  }
-
-  // Rotation du chevron lorsque <details open>
-  &:open > summary.admonition-title::after {
-    transform: rotate(90deg);
-  }
-
-  // ==========================================================
-  // NO ICON
-  // ==========================================================
-
-
-  &.no-icon {
     & > header::before,
     & > summary.admonition-title::before {
-      content: none !important;
-      display: none !important;
+      width: 1em;
+      height: 1em;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      flex: none;
     }
-  }
 
-  // ==========================================================
-  // NOTE
-  // ==========================================================
+    // ==========================================================
+    // DETAILS
+    // ==========================================================
 
-  &.note {
-    border-color: var(--accent);
-
-    & > header,
     & > summary.admonition-title {
-      background-color: var(--accent);
+      cursor: pointer;
+      list-style: none;
+      gap: 5px;
+
+      // Firefox / navigateurs modernes
+      &::marker {
+        display: none;
+        content: "";
+      }
+
+      // Chrome / Safari
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      // Chevron
+      &::after {
+        content: "❯";
+        margin-left: auto;
+        transition: transform 0.2s ease;
+      }
     }
 
-    & > header::before,
-    & > summary.admonition-title::before {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg style='color: white' xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-pencil' viewBox='0 0 16 16'%3E%3Cpath d='M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z' fill='white'%3E%3C/path%3E%3C/svg%3E");
-      margin-right: 1.2em;
-      display: flex;
-      align-items: center;
-    }
-  }
-
-  // ==========================================================
-  // WARNING
-  // ==========================================================
-
-  &.warning {
-    border: 3px solid var(--orange-500);
-
-    & > header,
-    & > summary.admonition-title {
-      background-color: var(--orange-500);
+    // Rotation du chevron lorsque <details open>
+    &:open > summary.admonition-title::after {
+      transform: rotate(90deg);
     }
 
-    & > header::before,
-    & > summary.admonition-title::before {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg style='color: white' xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-exclamation-triangle' viewBox='0 0 16 16'%3E%3Cpath d='M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.146.146 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.163.163 0 0 1-.054.06.116.116 0 0 1-.066.017H1.146a.115.115 0 0 1-.066-.017.163.163 0 0 1-.054-.06.176.176 0 0 1 .002-.183L7.884 2.073a.147.147 0 0 1 .054-.057zm1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566z' fill='white'%3E%3C/path%3E%3Cpath d='M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995z' fill='white'%3E%3C/path%3E%3C/svg%3E");
-      margin-right: 0.3em;
-      display: flex;
-      align-items: center;
+    // ==========================================================
+    // NO ICON
+    // ==========================================================
+
+    &.no-icon {
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: none !important;
+        display: none !important;
+      }
     }
-  }
 
-  // ==========================================================
-  // THEOREM
-  // ==========================================================
+    // ==========================================================
+    // NOTE
+    // ==========================================================
 
-  /* The theorem-like statements of the proof family: one counter each (see
+    &.note {
+      border-color: var(--accent);
+
+      & > header,
+      & > summary.admonition-title {
+        background-color: var(--accent);
+      }
+
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg style='color: white' xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-pencil' viewBox='0 0 16 16'%3E%3Cpath d='M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z' fill='white'%3E%3C/path%3E%3C/svg%3E");
+        margin-right: 1.2em;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    // ==========================================================
+    // WARNING
+    // ==========================================================
+
+    &.warning {
+      border: 3px solid var(--orange-500);
+
+      & > header,
+      & > summary.admonition-title {
+        background-color: var(--orange-500);
+      }
+
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg style='color: white' xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-exclamation-triangle' viewBox='0 0 16 16'%3E%3Cpath d='M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.146.146 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.163.163 0 0 1-.054.06.116.116 0 0 1-.066.017H1.146a.115.115 0 0 1-.066-.017.163.163 0 0 1-.054-.06.176.176 0 0 1 .002-.183L7.884 2.073a.147.147 0 0 1 .054-.057zm1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566z' fill='white'%3E%3C/path%3E%3Cpath d='M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995z' fill='white'%3E%3C/path%3E%3C/svg%3E");
+        margin-right: 0.3em;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    // ==========================================================
+    // THEOREM
+    // ==========================================================
+
+    /* The theorem-like statements of the proof family: one counter each (see
      PROOF_FAMILY in config-defaults.js), but one and the same box. */
-  &.theorem,
-  &.corollary,
-  &.proposition,
-  &.property,
-  &.axiom,
-  &.conjecture,
-  &.observation,
-  &.criterion,
-  &.assumption {
-    border: 3px solid var(--blue-50);
+    &.theorem,
+    &.corollary,
+    &.proposition,
+    &.property,
+    &.axiom,
+    &.conjecture,
+    &.observation,
+    &.criterion,
+    &.assumption {
+      border: 3px solid var(--blue-50);
 
-    & > header,
-    & > summary.admonition-title {
-      background-color: var(--blue-50);
-      color: var(--gray-900);
+      & > header,
+      & > summary.admonition-title {
+        background-color: var(--blue-50);
+        color: var(--gray-900);
+      }
     }
 
-  }
+    // ==========================================================
+    // EXERCISE
+    // ==========================================================
 
+    &.exercise {
+      border: 3px solid var(--blue-200);
 
-  // ==========================================================
-  // EXERCISE
-  // ==========================================================
+      & > header,
+      & > summary.admonition-title {
+        background-color: var(--blue-200);
+        color: var(--gray-900);
+      }
 
-  &.exercise {
-    border: 3px solid var(--blue-200);
-
-    & > header,
-    & > summary.admonition-title {
-      background-color: var(--blue-200);
-      color: var(--gray-900);
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-pencil-square' viewBox='0 0 16 16'%3E %3Cpath d='M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z'/%3E %3Cpath fill-rule='evenodd' d='M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z'/%3E %3C/svg%3E");
+        margin-right: 0.3em;
+        display: flex;
+        align-items: center;
+      }
     }
-
-    & > header::before,
-    & > summary.admonition-title::before {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-pencil-square' viewBox='0 0 16 16'%3E %3Cpath d='M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z'/%3E %3Cpath fill-rule='evenodd' d='M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z'/%3E %3C/svg%3E");
-      margin-right: 0.3em;
-      display: flex;
-      align-items: center;
-    }
-  }
 
     &.solution {
-    border: 3px solid var(--blue-100);
+      border: 3px solid var(--blue-100);
 
-    & > header,
-    & > summary.admonition-title {
-      background-color: var(--blue-100);
-      color: var(--gray-900);
-    }
-
-    & > header::before,
-    & > summary.admonition-title::before {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-chat-square-dots' viewBox='0 0 16 16'%3E %3Cpath d='M14 1a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-2.5a2 2 0 0 0-1.6.8L8 14.333 6.1 11.8a2 2 0 0 0-1.6-.8H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2.5a1 1 0 0 1 .8.4l1.9 2.533a1 1 0 0 0 1.6 0l1.9-2.533a1 1 0 0 1 .8-.4H14a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z'/%3E %3Cpath d='M5 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0m4 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0m4 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0'/%3E %3C/svg%3E");
-      margin-right: 0.3em;
-      display: flex;
-      align-items: center;
-    }
-  }
-
-
-  // ==========================================================
-  // TIP / HINT
-  // ==========================================================
-
-  &.tip,
-  &.hint {
-    & > header::before,
-    & > summary.admonition-title::before {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg style='color: white' width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7 0V2H8V0H7Z' fill='white'%3E%3C/path%3E%3Cpath d='M3.35355 3.64645L1.85355 2.14645L1.14645 2.85355L2.64645 4.35355L3.35355 3.64645Z' fill='white'%3E%3C/path%3E%3Cpath d='M12.3536 4.35355L13.8536 2.85355L13.1464 2.14645L11.6464 3.64645L12.3536 4.35355Z' fill='white'%3E%3C/path%3E%3Cpath d='M7.49998 3C5.52977 3 3.85938 4.44872 3.58075 6.39913L3.5707 6.46949C3.41148 7.58398 3.73042 8.64543 4.36009 9.45895C4.74345 9.95426 5 10.427 5 10.9013V12.5C5 12.7761 5.22386 13 5.5 13H9.5C9.77614 13 10 12.7761 10 12.5V10.9013C10 10.427 10.2565 9.95423 10.6399 9.45893C11.2696 8.64541 11.5885 7.58397 11.4293 6.4695L11.4192 6.39914C11.1406 4.44873 9.4702 3 7.49998 3Z' fill='white'%3E%3C/path%3E%3Cpath d='M0 8H2V7H0V8Z' fill='white'%3E%3C/path%3E%3Cpath d='M13 8H15V7H13V8Z' fill='white'%3E%3C/path%3E%3Cpath d='M6 15H9V14H6V15Z' fill='white'%3E%3C/path%3E%3C/svg%3E");
-      margin-right: 0.3em;
-      display: flex;
-      align-items: center;
-    }
-  }
-
-  // ==========================================================
-  // IMPORTANT
-  // ==========================================================
-
-  &.important {
-    & > header::before,
-    & > summary.admonition-title::before {
-      content: "";
-      background-image: url("data:image/svg+xml,%3Csvg style='color: white' xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='M18 16v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-5 0h-2v-2h2v2zm0-4h-2V8h2v4zm-1 10c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2z' fill='white'%3E%3C/path%3E%3C/svg%3E");
-      margin-right: 0.3em;
-      display: flex;
-      align-items: center;
-    }
-  }
-
-  // ==========================================================
-  // DIRECTIVE UNHANDLED / ERROR
-  // ==========================================================
-
-  &.directive-unhandled,
-  &.directive-error {
-    margin-bottom: 1em;
-
-    & > header {
-      padding: 10px;
-      color: white;
-
-      mark {
-        background: transparent;
-        font-weight: bold;
-        color: inherit;
+      & > header,
+      & > summary.admonition-title {
+        background-color: var(--blue-100);
+        color: var(--gray-900);
       }
 
-      code {
-        background: transparent;
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-chat-square-dots' viewBox='0 0 16 16'%3E %3Cpath d='M14 1a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-2.5a2 2 0 0 0-1.6.8L8 14.333 6.1 11.8a2 2 0 0 0-1.6-.8H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2.5a1 1 0 0 1 .8.4l1.9 2.533a1 1 0 0 0 1.6 0l1.9-2.533a1 1 0 0 1 .8-.4H14a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z'/%3E %3Cpath d='M5 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0m4 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0m4 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0'/%3E %3C/svg%3E");
+        margin-right: 0.3em;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    // ==========================================================
+    // TIP / HINT
+    // ==========================================================
+
+    &.tip,
+    &.hint {
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg style='color: white' width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7 0V2H8V0H7Z' fill='white'%3E%3C/path%3E%3Cpath d='M3.35355 3.64645L1.85355 2.14645L1.14645 2.85355L2.64645 4.35355L3.35355 3.64645Z' fill='white'%3E%3C/path%3E%3Cpath d='M12.3536 4.35355L13.8536 2.85355L13.1464 2.14645L11.6464 3.64645L12.3536 4.35355Z' fill='white'%3E%3C/path%3E%3Cpath d='M7.49998 3C5.52977 3 3.85938 4.44872 3.58075 6.39913L3.5707 6.46949C3.41148 7.58398 3.73042 8.64543 4.36009 9.45895C4.74345 9.95426 5 10.427 5 10.9013V12.5C5 12.7761 5.22386 13 5.5 13H9.5C9.77614 13 10 12.7761 10 12.5V10.9013C10 10.427 10.2565 9.95423 10.6399 9.45893C11.2696 8.64541 11.5885 7.58397 11.4293 6.4695L11.4192 6.39914C11.1406 4.44873 9.4702 3 7.49998 3Z' fill='white'%3E%3C/path%3E%3Cpath d='M0 8H2V7H0V8Z' fill='white'%3E%3C/path%3E%3Cpath d='M13 8H15V7H13V8Z' fill='white'%3E%3C/path%3E%3Cpath d='M6 15H9V14H6V15Z' fill='white'%3E%3C/path%3E%3C/svg%3E");
+        margin-right: 0.3em;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    // ==========================================================
+    // IMPORTANT
+    // ==========================================================
+
+    &.important {
+      & > header::before,
+      & > summary.admonition-title::before {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg style='color: white' xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='M18 16v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-5 0h-2v-2h2v2zm0-4h-2V8h2v4zm-1 10c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2z' fill='white'%3E%3C/path%3E%3C/svg%3E");
+        margin-right: 0.3em;
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    // ==========================================================
+    // DIRECTIVE UNHANDLED / ERROR
+    // ==========================================================
+
+    &.directive-unhandled,
+    &.directive-error {
+      margin-bottom: 1em;
+
+      & > header {
+        padding: 10px;
+        color: white;
+
+        mark {
+          background: transparent;
+          font-weight: bold;
+          color: inherit;
+        }
+
+        code {
+          background: transparent;
+          font-family: "Lato", sans-serif;
+          font-weight: bold;
+          padding: 0;
+          margin-left: 0.3em;
+        }
+      }
+
+      pre {
+        background-color: var(--panel-bg);
+        margin: 0;
         font-family: "Lato", sans-serif;
-        font-weight: bold;
-        padding: 0;
-        margin-left: 0.3em;
       }
     }
 
-    pre {
-      background-color: var(--panel-bg);
-      margin: 0;
-      font-family: "Lato", sans-serif;
+    &.directive-unhandled {
+      border: 3px solid var(--gray-700);
+
+      & > header {
+        background-color: var(--gray-700);
+      }
+    }
+
+    &.directive-error {
+      border: 3px solid var(--error-bg);
+
+      & > header {
+        background-color: var(--error-bg);
+      }
     }
   }
-
-  &.directive-unhandled {
-    border: 3px solid var(--gray-700);
-
-    & > header {
-      background-color: var(--gray-700);
-    }
-  }
-
-  &.directive-error {
-    border: 3px solid var(--error-bg);
-
-    & > header {
-      background-color: var(--error-bg);
-    }
-  }
-}
 
   // A {raw} block: a literal destined for one output format. Deliberately not
   // under the aside.admonition rule above -- it is not an admonition, and
@@ -545,16 +559,16 @@ details.admonition {
     }
   }
 
-// ============================================================
-// CAS PARTICULIER : ANCIENNES ADMONITIONS <aside>
-// ============================================================
+  // ============================================================
+  // CAS PARTICULIER : ANCIENNES ADMONITIONS <aside>
+  // ============================================================
 
-aside[class="admonition"] {
-  .admonition {
-    margin-top: 14px;
+  aside[class="admonition"] {
+    .admonition {
+      margin-top: 14px;
+    }
   }
-}
-    // END NEW VERSION
+  // END NEW VERSION
 
   sup,
   sub,
@@ -788,32 +802,32 @@ aside[class="admonition"] {
     margin-inline-start: auto;
   }
 
-figure.align-left {
-  margin-inline: 0 auto;
-}
+  figure.align-left {
+    margin-inline: 0 auto;
+  }
 
-figure.align-right {
-  margin-inline: auto 0;
-}
+  figure.align-right {
+    margin-inline: auto 0;
+  }
 
-figure.align-center {
-  margin-inline: auto;
-}
+  figure.align-center {
+    margin-inline: auto;
+  }
 
-img.align-right {
-  margin-left: auto;
-  margin-right: 0;
-}
+  img.align-right {
+    margin-left: auto;
+    margin-right: 0;
+  }
 
-img.align-left {
-  margin-left: 0;
-  margin-right: auto;
-}
+  img.align-left {
+    margin-left: 0;
+    margin-right: auto;
+  }
 
-img.align-center {
-  margin-left: auto;
-  margin-right: auto;
-}
+  img.align-center {
+    margin-left: auto;
+    margin-right: auto;
+  }
 
   /* highlight.js theme — uses CSS vars for automatic light/dark support */
   .hljs-keyword,
@@ -951,6 +965,9 @@ const SlideStyles = css`
      markdown's own answer is to write the next number after the break, and
      markdown-it turns it into the start attribute. */
   hr.fragment-break {
+    /* The continuous preview hides it -- a fragment marker means nothing
+       outside a deck -- so the deck has to ask for it back. */
+    display: block;
     height: 0;
     border: 0;
     margin: 0;
@@ -1519,31 +1536,121 @@ const SlideStyles = css`
   & > html-chunk[data-fragment="2"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="3"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="3"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="4"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="4"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="5"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="5"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="6"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="6"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="7"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="7"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="8"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="8"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="9"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="9"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="10"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="10"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
-  & > html-chunk[data-fragment="11"] hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ hr.fragment-break ~ *:not(.slide-header):not(.slide-footer) {
+  &
+    > html-chunk[data-fragment="11"]
+    hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ hr.fragment-break
+    ~ *:not(.slide-header):not(.slide-footer) {
     visibility: hidden;
   }
 

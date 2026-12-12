@@ -231,6 +231,66 @@ export function splitTextForSlides(text, { cutAtHeading = 0, marker = "both" } =
   return out.length ? out : [src];
 }
 
+/**
+ * The thematic breaks of a document, in reading order, saying for each whether
+ * it is a deck marker or a rule the author asked for.
+ *
+ * It exists for the LaTeX export. mystmd knows nothing of decks: it reads
+ * `---` and `----` as thematic breaks like any other, and `myst-to-tex` writes
+ * each one as a centred 13cm rule -- so every slide cut and every fragment
+ * marker came out as a line across the printed page. (`+++` and `++++` are
+ * block breaks to mystmd and write nothing, which is why only the dashes
+ * showed.) The breaks cannot be told apart in the `.tex`, where they are all
+ * the same three lines, so they are told apart here, in the source, and the
+ * export pairs the two lists in order.
+ *
+ * A fence is content, as it is for `splitTextForSlides`: a row of dashes in an
+ * example is a rule someone is showing. The frontmatter block is skipped, and
+ * a dash run directly under a line of text is a setext heading rather than a
+ * rule -- markdown's own rule, and the same one the markers ask authors to
+ * remember.
+ *
+ * `*` and `_` runs are never deck markers: they have always been the way to
+ * write a rule that means a rule, and they stay one.
+ *
+ * @param {string} text
+ * @param {{ marker?: string }} [options]
+ * @returns {{ line: number, markup: string, deck: boolean }[]}
+ */
+export function thematicBreaksIn(text, { marker = "both" } = {}) {
+  const src = String(text ?? "");
+  const fm = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/.exec(src);
+  const lines = src.split("\n");
+  const skip = fm ? fm[0].split("\n").length : 0;
+
+  const FENCE = /^[ \t]{0,3}(`{3,}|~{3,}|:{3,})/;
+  const BREAK = /^[ \t]{0,3}(-{3,}|\*{3,}|_{3,})[ \t]*$/;
+  const dashesCut = marker !== "plus";
+
+  const out = [];
+  let fence = null;
+  for (let i = skip; i < lines.length; i += 1) {
+    const line = lines[i];
+    const open = FENCE.exec(line);
+    if (fence) {
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
+      continue;
+    }
+    if (open) {
+      fence = open[1];
+      continue;
+    }
+    const hit = BREAK.exec(line);
+    if (!hit) continue;
+    const markup = hit[1];
+    // Setext: a dash run under a paragraph underlines it instead of ruling.
+    if (markup[0] === "-" && i > skip && lines[i - 1].trim() !== "") continue;
+    const deck = markup[0] === "-" && (markup.length >= 4 || dashesCut);
+    out.push({ line: i, markup, deck });
+  }
+  return out;
+}
+
 /** The transitions a deck may ask for; anything else falls back to `slide`. */
 export const TRANSITIONS = ["none", "fade", "slide", "slideUp", "zoom"];
 

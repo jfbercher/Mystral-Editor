@@ -162,6 +162,67 @@ const escapeTex = (s) =>
     .replace(/~/g, "\\textasciitilde{}")
     .replace(/\^/g, "\\textasciicircum{}");
 
+/** What `myst-to-tex` writes for a thematic break: a centred rule, between two
+ *  big skips. The rule's measurements are read rather than assumed, so a
+ *  change of mind upstream about 13cm or 0.4pt does not silently stop this. */
+const TEX_RULE = /\\centerline\{\\rule\{[^{}]*\}\{[^{}]*\}\}/g;
+
+/**
+ * Take the slide cuts and fragment markers out of the `.tex`.
+ *
+ * mystmd reads `---` and `----` as ordinary thematic breaks, so a deck
+ * exported to LaTeX came out with a line across the page at every cut. They
+ * cannot be recognised here -- every break writes the same three lines,
+ * whether the author wrote `----` or `***` -- so `thematicBreaksIn` reads them
+ * from the source instead and this pass pairs the two lists in order,
+ * removing the breaks that list marks as deck markers and leaving the rules
+ * the author asked for.
+ *
+ * Pairing in order is only sound while the two lists have the same length. A
+ * document that puts a break somewhere this scan does not look -- an indented
+ * code block, which no scan here detects -- would shift the pairing and take
+ * out the wrong rule, which is worse than leaving them all in. So a mismatch
+ * changes nothing and says why.
+ *
+ * @param {string} tex
+ * @param {{ deck: boolean }[]} breaks  the source's breaks, in reading order
+ * @returns {{text: string, removed: number, ok: boolean, reason?: string}}
+ */
+export function stripSlideBreaks(tex, breaks) {
+  const text = String(tex ?? "");
+  const list = Array.isArray(breaks) ? breaks : [];
+  const hits = [...text.matchAll(TEX_RULE)];
+  if (!hits.length || !list.some((b) => b.deck)) return { text, removed: 0, ok: true };
+  if (hits.length !== list.length) {
+    return {
+      text,
+      removed: 0,
+      ok: false,
+      reason: `the source has ${list.length} thematic break(s) and the .tex ${hits.length}, so the slide cuts could not be told from the rules`,
+    };
+  }
+
+  // Built back to front, so an index into the text stays valid.
+  let out = text;
+  let removed = 0;
+  for (let i = hits.length - 1; i >= 0; i -= 1) {
+    if (!list[i].deck) continue;
+    const hit = hits[i];
+    let from = hit.index;
+    let to = hit.index + hit[0].length;
+    // The two `\bigskip`s belong to the break and go with it; so does the
+    // blank line it closed on, or the paragraphs around it would run together
+    // into one.
+    const before = /\n?\\bigskip[ \t]*\n[ \t]*$/.exec(out.slice(0, from));
+    if (before) from -= before[0].length;
+    const after = /^[ \t]*\n\\bigskip[ \t]*(\n[ \t]*)?/.exec(out.slice(to));
+    if (after) to += after[0].length;
+    out = out.slice(0, from) + out.slice(to);
+    removed += 1;
+  }
+  return { text: out, removed, ok: true };
+}
+
 /**
  * Give a figure back the caption its list of figures should show.
  *
