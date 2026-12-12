@@ -284,7 +284,7 @@ Everything stays alive in this view: the Pyodide kernel, the cell editors, the o
 
 The round **▶** at the top right of the pane starts the presentation, from the slide currently in view rather than from the beginning — so rehearsing the one slide you are working on costs nothing.
 
-The pane then covers the window and asks the browser for real fullscreen. It asks rather than depends: a browser that refuses the request still gives a clean projection, because covering the window is done by the editor itself. `Escape` leaves.
+The pane then covers the window and asks the browser for real fullscreen. It asks rather than depends: a browser that refuses the request still gives a clean projection, because covering the window is done by the editor itself. `Escape` leaves, and so does `q`, which is the key a hand used to quitting things reaches for; inside a cell both are the editor's, as every key there is.
 
 One slide at a time, centred, as large as the display allows — both dimensions fit, which is why a 4:3 deck on a 16:9 screen gets bars rather than a crop.
 
@@ -316,7 +316,7 @@ They apply while presenting — the stacked editing view scrolls, so there is no
 | click on the slide | next |
 | `o` | the panorama — the whole deck at once |
 | `l` | the laser pointer |
-| `Escape` | leave |
+| `Escape`, `q` | leave |
 
 Each step reveals the next fragment if the slide has one left, and otherwise moves on. Going back to a slide shows it as you left it — fully revealed — rather than making you uncover it again.
 
@@ -354,7 +354,7 @@ A question from the room is rarely about the slide one is on. `o` lays the whole
 | | |
 |---|---|
 | `Enter`, `Space`, a click | leave on the slide under the cursor |
-| `Escape`, `o` | leave, back to the slide the panorama was opened from |
+| `Escape`, `o`, `q` | leave, back to the slide the panorama was opened from |
 
 The two ways out differ on purpose. Leaving by `Escape` is a change of mind and takes you back where you were; leaving by `Enter` or a click is a move, and the slide you land on arrives with its transition like any other.
 

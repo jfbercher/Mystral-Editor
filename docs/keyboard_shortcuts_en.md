@@ -53,7 +53,7 @@ While the deck is being presented. The arrows and the space bar navigate everywh
 | `o` | The panorama: every slide as a thumbnail |
 | `l` | The laser pointer: a red dot, and a fading stroke while `Shift` or the button is held |
 | `r` | Reset the talk timer that `{elapsed}` and `{remaining}` read |
-| `Escape` | Leave the slides |
+| `Escape`, `q` | Leave the slides |
 :::
 
 :::{table} In the panorama
@@ -66,7 +66,7 @@ While the deck is being presented. The arrows and the space bar navigate everywh
 | `↑` `↓` | One row up / down |
 | `Home` / `End` | First / last |
 | `Enter` / `Space` | Go to the selected slide |
-| `o` / `Escape` | Back to where you were |
+| `o` / `Escape` / `q` | Back to where you were |
 :::
 
 Everything else is swallowed while the panorama is up: the deck is being looked through rather than presented. Cells already running go on running, there as on a slide.

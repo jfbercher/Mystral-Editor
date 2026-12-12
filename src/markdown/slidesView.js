@@ -980,6 +980,12 @@ export function attachSlideView(preview, getSettings = () => null) {
       };
       const act = {
         Escape: () => leavePanorama(null),
+        // `q` is accepted wherever Escape is, and does what Escape does: here,
+        // leave the panorama rather than the talk. A key that quit two things
+        // depending on where it was pressed would be worse than one that
+        // quits one of them at a time.
+        q: () => leavePanorama(null),
+        Q: () => leavePanorama(null),
         // The key that opened it closes it, and on the same terms as Escape:
         // back where one came from. A toggle is worth having on its own, and
         // here it is also the way out that does not depend on the browser --
@@ -1062,6 +1068,14 @@ export function attachSlideView(preview, getSettings = () => null) {
       // `l` for laser, under the same guard and for the same reason.
       ev.preventDefault();
       laser.toggle();
+    } else if (ev.key === "q" || ev.key === "Q") {
+      // `q` for quit, beside Escape rather than instead of it: Escape is the
+      // key the interface announces, and `q` is the one a hand that has quit a
+      // hundred pagers reaches for. Under the cell guard, with the other
+      // letters -- a `q` typed into a cell is a letter, and leaving the talk
+      // in the middle of a word would be the worst of the three.
+      ev.preventDefault();
+      stopPresenting();
     }
   };
 
