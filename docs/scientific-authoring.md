@@ -24,7 +24,7 @@ The block is also checked as you type. A YAML language server validates it again
 
 The same applies to a configuration file. A `.yml` or `.yaml` file opened in a tab is edited as YAML rather than as markdown -- coloured as YAML, with the same validation, hover and completion -- and a `myst.yml` is recognised for what it is and checked against the project schema, down to `project:`, `site:` and the keys underneath them. Its preview is its own source: a configuration file is already its own best presentation.
 
-An `extends:` key lets a document inherit its frontmatter from one or more shared YAML files, so that the settings common to a set of documents -- numbering, citation style, math macros, export entries -- are written once. Lists are combined, objects deep-merged, and the document's own values win. See [frontmatter-extends](frontmatter-extends.md).
+The settings common to a set of documents -- numbering, citation style, math macros, export entries -- are written once in the project's `myst.yml`, which every document beside it inherits; an `extends:` key in that project file chains it to one or more shared YAML files, up to five levels deep. Lists are combined, objects deep-merged, and the document's own values win. `extends:` in a **document's** own frontmatter is not a MyST key: mystmd accepts it in `myst.yml` only, so the editor ignores it too -- honouring it would make the preview disagree with the build -- and says so once in the browser console. See [project-frontmatter-extends](project-frontmatter-extends.md).
 
 :::{figure} figures/front-matter.gif
 :name: front-matter

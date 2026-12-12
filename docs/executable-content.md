@@ -100,7 +100,7 @@ namespace: lab3
 --- 
 ```  
 
-Every document carrying `namespace: lab3` sees the same variables; everything else is invisible to them. Since `extends` also works on the frontmatter, a project can set this once in a shared YAML file and have all of its documents inherit it — see [frontmatter-extends](frontmatter-extends.md).  
+Every document carrying `namespace: lab3` sees the same variables; everything else is invisible to them. Since a document inherits its project's frontmatter, and a project file may itself chain to others through `extends`, this can be set once in a shared YAML file and inherited by every document of the project — see [project-frontmatter-extends](project-frontmatter-extends.md).  
 
 The namespace in force is shown at the right end of each cell's status bar. It is an indicator and not a control: a document's namespace is a property of the document, written in its frontmatter, so there is one place to change it and no hidden state to wonder about. The shared namespace is drawn dimmed, with a dashed outline, since it is the default.  
 `shared` and `isolated` are reserved: a group cannot be called either.  

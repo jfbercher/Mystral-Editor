@@ -458,7 +458,7 @@ A document's frontmatter chooses the Python namespace its code cells run in: `sh
 ### Frontmatter: inheriting from the project
 
 A document inherits the frontmatter written in its project's `myst.yml`, which may itself inherit from other YAML files through `extends`. Lists are combined, objects deep-merged, and the document's own values win. `extends` written in a document's own frontmatter is not a MyST key and is ignored, as mystmd ignores it.
-The complementary doc [frontmatter-extends](frontmatter-extends.md) covers it.
+The complementary doc [project-frontmatter-extends](project-frontmatter-extends.md) covers it.
 
 ### Option values that are not YAML
 

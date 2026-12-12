@@ -5,6 +5,9 @@ These few pages contain documentation and notes for the Mystral Editor (work in 
 
 - [Mystral Editor - Presentation](presentation.md) introduces the editor and its features.
 
+- [tutorial](tutorial.md) is a guided path for a newcomer: from an empty file to a document carrying numbered figures, cross-references, a bibliography, executable Python, a deck of slides and an export.
+- [syntax-overview](syntax-overview.md) is its companion map -- every family of MyST construction, with the spelling to write and a line on what it does.
+
 Then a series of deeper and more technical notes follows:
 
 - [additions](additions.md) and [modifications](modifications.md) record what this editor, begun as a fork of `antmicro/myst-editor` adds to it and changes in it.
@@ -22,8 +25,10 @@ Then a series of deeper and more technical notes follows:
 :hidden:
 
 Mystral Editor - Presentation.md
+tutorial.md
+syntax-overview.md
 directives-and-roles.md
-frontmatter-extends.md
+project-frontmatter-extends.md
 include.md
 toc.md
 completion.md
