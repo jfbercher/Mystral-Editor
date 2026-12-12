@@ -31,6 +31,7 @@ import {
 import { loadSidecar, applySidecarOutputs, scheduleNamespaceRestore, saveSidecarWithNamespace, saveSidecarToFile } from "./sidecar.js";
 import { convertNotebookToMyst, convertMystToNotebook } from "../ipynb2mystLib.js";
 import { foldFrontmatter, shouldFoldFrontmatter } from "../../extensions/frontmatterFold.js";
+import { syncDocumentMode } from "../viewMode.js";
 
 
 let timing_debug = false;
@@ -280,6 +281,12 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
     } else {
       await set(`storedFileHandle:${editorId}`, tab.currentFileHandle);
     }
+    // The tab now holds this document, so it takes the view that document was
+    // last read in -- and, when it has never been read here, the one the tab
+    // is in becomes its own. Both halves are `syncDocumentMode`; it does
+    // nothing while the editor is not mounted, which is the start-up path,
+    // where the mode is chosen as the editor is built instead.
+    syncDocumentMode(editorId, tab.currentFileHandle);
     onFileChanged?.();
   };
 

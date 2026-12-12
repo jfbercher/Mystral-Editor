@@ -6,6 +6,7 @@ import { YCommentsParent } from "./components/Comment";
 import { effect } from "@preact/signals";
 import { h } from "preact";
 import { config, configReady, getNewFileTemplate } from "./config.js";
+import { modeForDocument, rememberDocumentMode } from "./utils/viewMode.js";
 
 await configReady();
 
@@ -422,6 +423,12 @@ export function mountEditor(mnt_options) {
   //type EditorMode = "Source" | "Preview" | "Both" | "Diff" | "Resolved" | "Outline" | "Inline"; // version typeScript
   const allowedModes = ["Source", "Preview", "Both", "Diff", "Resolved", "Outline", "Inline"];
   const storedMode = localStorage.getItem("editorMode");
+  // What this tab's own document was last read in, which wins over all of the
+  // above: a mode belongs to a document, and `editorMode` is what is left when
+  // there is no document to ask -- a new file. "Slides" is restorable here and
+  // not in `allowedModes`, where it would have reopened a plain note as a deck
+  // because a deck happened to be the last thing looked at. See utils/viewMode.
+  const documentMode = modeForDocument(tab.currentFileHandle);
 
   // export function mountEditor({ editorId, tab, container, initialContent, editorOptions, getAllEditorIds, updateTabLabel }) {
    MystEditor(
@@ -457,6 +464,15 @@ export function mountEditor(mnt_options) {
       ],
       getBibliographyDirectory: () => localUtils.getWorkingDirectory().value,
       onReady: ({ state }) => {
+        // The mode this document is being read in, written down as it changes.
+        // Here rather than beside the two places that set it -- the toolbar's
+        // buttons and the keyboard shortcuts -- because here is where the tab
+        // and its options are both in hand, and because a third route added
+        // later would be remembered without knowing about any of this.
+        effect(() => {
+          const mode = state.options.mode.value;
+          rememberDocumentMode(tab.currentFileHandle, mode);
+        });
         // The running site follows the runs. A run is the moment the outputs
         // change, and the only one the editor can see -- an output is not a
         // source, so nothing marks the document as modified. Pushing them is
@@ -620,11 +636,9 @@ export function mountEditor(mnt_options) {
       },
       //mode: "Both", // Source
       // mode: allowedModes.includes(config.editorMode) ? config.editorMode : "Both",
-      mode: allowedModes.includes(storedMode)
-        ? storedMode
-        : allowedModes.includes(config.editorMode)
-          ? config.editorMode
-          : "Both",
+      mode:
+        documentMode ??
+        (allowedModes.includes(storedMode) ? storedMode : allowedModes.includes(config.editorMode) ? config.editorMode : "Both"),
       customRoles: editorOptions.customRoles ?? [],
       customDirectives: editorOptions.customDirectives ?? [],
       includeButtons: makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandleInTab),

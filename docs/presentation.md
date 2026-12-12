@@ -75,7 +75,7 @@ Mystral Editor retains and extends all upstream editor features:
 
 ### The view modes
 
-The same document can be looked at in six ways, chosen from the group of buttons at the top left. The mode is remembered between sessions, and each button's tooltip shows the key that reaches it.
+The same document can be looked at in six ways, chosen from the group of buttons at the top left. The mode is remembered **per document**: a lecture closed as a deck reopens as a deck, a note in the dual pane and a configuration file in its source, whichever tab the file lands in and however long ago it was last read. A file never opened here, which is to say a new one, opens in the mode last chosen anywhere -- which is all the old single setting really was. Two views are not remembered, since restoring either would open on an empty frame: the MyST site, which needs a server running, and the documentation pane. The memory is a list of the last two hundred documents, kept in this browser or application under `myst/doc-modes`; the oldest entry falls off the end, and deleting the list forgets everything without affecting anything else. Each button's tooltip shows the key that reaches it.
 
 | Mode | What it shows | Default key |
 |---|---|---|
