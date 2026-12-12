@@ -66,6 +66,21 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
+        // Size, position and maximised state remembered between runs, written
+        // when the window closes and when the application exits -- so the
+        // menu's Quit and the window's close button both keep it. Deliberately
+        // not every flag the plugin offers: `FULLSCREEN` would reopen in
+        // fullscreen a window that was only ever put there to project a deck,
+        // and `VISIBLE` and `DECORATIONS` have nothing to remember here.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .build(tauri::generate_context!())

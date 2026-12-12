@@ -12,6 +12,7 @@ Key Tauri-specific features:
 - **Auto-updater**: the app checks for new releases at startup and can install updates in place (via a GitHub Releases endpoint)
 - **External link handling**: links in the preview open in the system browser rather than the webview
 - **Webview zoom**: Cmd/Ctrl +/-/0 scales the entire UI
+- **Window geometry remembered**: the size, the place on screen and whether the window was maximised are written when it closes and when the application quits, and restored at the next launch -- so both the menu's Quit and the close button keep them. The state is restored as the window is created, before the page is drawn, so nothing is seen at the default size first; it is kept in `.window-state.json` beside the application's own settings, and deleting that file brings back the 1200x800 of `tauri.conf.json`. Fullscreen is deliberately not remembered: a window is put there to project a deck, not to be found there the next morning
 - **Logging** via the Tauri logging plugin
 
 The desktop application also carries an **export menu**, which the web build cannot have since it shells out to [mystmd](https://mystmd.org): PDF, LaTeX and Word through `myst build`, an HTML export that writes out the rendered preview with the editor's stylesheets inlined, and the project-level `myst build` and `myst start` commands. When the folder has no `myst.yml`, or the document declares no export entry for the format, the editor says which is missing and offers to set both up and export in one go. See [export](export.md).
