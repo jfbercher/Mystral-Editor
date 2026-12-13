@@ -912,6 +912,33 @@ export function attachSlideView(preview, getSettings = () => null) {
     schedule();
   };
 
+  /**
+   * Whether the deck's pane is what the browser is showing fullscreen.
+   *
+   * `document.fullscreenElement` cannot answer that question here. The editor
+   * lives in a shadow root, and the specification retargets: for an element of
+   * a shadow tree the document reports its *host* -- the tab's container --
+   * and never the element itself. So `document.fullscreenElement === preview`
+   * was false at the very moment the pane went fullscreen, the guard below
+   * read that as somebody else taking the screen, and it stopped the
+   * presentation it had just started. What was left looked like a half
+   * presentation: the window fullscreen, the deck scrolling, the play button
+   * back, the keys dead. A second click then worked, the container being
+   * fullscreen already, so the second request changed nothing and no event
+   * came to undo it.
+   *
+   * The shadow root answers for its own tree, so it is asked first. An
+   * ancestor counts as ours -- the host is precisely what the document
+   * reports -- and so does a descendant: a figure opened fullscreen from a
+   * cell is inside the pane, not somebody else's window.
+   */
+  const previewIsFullscreen = () => {
+    const root = preview.getRootNode();
+    const el = (root instanceof ShadowRoot ? root.fullscreenElement : null) ?? document.fullscreenElement;
+    if (!el) return false;
+    return el === preview || el.contains(preview) || preview.contains(el) || (root instanceof ShadowRoot && el === root.host);
+  };
+
   const startPresenting = (from = slideInView()) => {
     presenting = true;
     dismissPopup();
@@ -942,27 +969,67 @@ export function attachSlideView(preview, getSettings = () => null) {
     // entrance of the slide one comes back to, as it should.
     shownIndex = -1;
     dismissPopup();
-    preview.classList.remove("presenting");
-    // The cells held back what their `:params:` controls wrote while the deck
-    // was up, so that turning a knob would not rebuild the slide in front of
-    // the audience. The class is gone, so they may write now -- one edit per
-    // cell that changed, and the re-render that follows is nobody's business
-    // any more.
-    // Every cell inside this preview, which is this document's: the helper
-    // is given no owner and skips what is not in the DOM here.
-    flushDeferredCellSources(preview);
-    if (document.fullscreenElement === preview) document.exitFullscreen?.().catch(() => {});
-    schedule();
-    // Leave the audience's slide under the author's eyes rather than wherever
-    // the pane happened to be scrolled before.
-    slides()[slide]?.scrollIntoView({ block: "start" });
-    // And the source with it. The two panes are kept in step while the deck is
-    // being prepared, but not while it is being shown: everything but the
-    // current slide is hidden, so the preview has no height to speak of and
-    // the sync reads it as the end of the document -- which is where the
-    // source was found on coming back. The slide that was on screen is
-    // announced instead, and the sync puts the source on its first line.
-    preview.dispatchEvent(new CustomEvent("mystral-slides-exit", { detail: { index: slide } }));
+
+    /**
+     * Undressing the pane, which happens once the window has really left
+     * fullscreen and not before.
+     *
+     * Done first, it showed the scrolling deck inside a window that was still
+     * fullscreen for as long as the system's animation lasts -- the half
+     * presentation of the bug this comes from, played backwards. Leaving
+     * fullscreen is asynchronous, so this waits for it.
+     *
+     * Once only, whichever comes first: the exit resolving, or a second. A
+     * promise that never settles must not leave the pane dressed for a
+     * projection that is over.
+     */
+    let undone = false;
+    const unstyle = () => {
+      if (undone) return;
+      undone = true;
+      preview.classList.remove("presenting");
+      // The cells held back what their `:params:` controls wrote while the deck
+      // was up, so that turning a knob would not rebuild the slide in front of
+      // the audience. The class is gone, so they may write now -- one edit per
+      // cell that changed, and the re-render that follows is nobody's business
+      // any more.
+      // Every cell inside this preview, which is this document's: the helper
+      // is given no owner and skips what is not in the DOM here.
+      flushDeferredCellSources(preview);
+      schedule();
+      // Leave the audience's slide under the author's eyes rather than wherever
+      // the pane happened to be scrolled before.
+      slides()[slide]?.scrollIntoView({ block: "start" });
+      // And the source with it. The two panes are kept in step while the deck is
+      // being prepared, but not while it is being shown: everything but the
+      // current slide is hidden, so the preview has no height to speak of and
+      // the sync reads it as the end of the document -- which is where the
+      // source was found on coming back. The slide that was on screen is
+      // announced instead, and the sync puts the source on its first line.
+      preview.dispatchEvent(new CustomEvent("mystral-slides-exit", { detail: { index: slide } }));
+    };
+
+    let leaving = null;
+    if (previewIsFullscreen()) {
+      try {
+        leaving = document.exitFullscreen?.();
+      } catch {
+        leaving = null;
+      }
+    }
+    if (leaving?.then) {
+      // Three signals for one moment, and the earliest wins -- `unstyle` runs
+      // once whoever calls it. The promise is the accurate one but it resolves
+      // at the end of the system's animation, and the browser is out of
+      // fullscreen before that: the pane then covers an ordinary window for a
+      // few frames, which is the same seam one step smaller. The event usually
+      // comes first, so it is listened for as well; the timer is the floor.
+      document.addEventListener("fullscreenchange", unstyle, { once: true });
+      leaving.then(unstyle, unstyle);
+      setTimeout(unstyle, 1000);
+    } else {
+      unstyle();
+    }
   };
 
   const onKey = (ev) => {
@@ -1083,7 +1150,7 @@ export function attachSlideView(preview, getSettings = () => null) {
   // gesture, another window -- has to end the presentation too, or the pane
   // would stay in projection mode inside the editor.
   const onFullscreen = () => {
-    if (presenting && document.fullscreenElement !== preview) stopPresenting();
+    if (presenting && !previewIsFullscreen()) stopPresenting();
   };
 
   const onClick = (ev) => {
@@ -1203,7 +1270,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     clearInterval(clockTimer);
     clockTimer = 0;
     laser.destroy();
-    if (document.fullscreenElement === preview) document.exitFullscreen?.().catch(() => {});
+    if (previewIsFullscreen()) document.exitFullscreen?.().catch(() => {});
     preview.classList.remove("presenting");
     badge.remove();
     present.remove();
