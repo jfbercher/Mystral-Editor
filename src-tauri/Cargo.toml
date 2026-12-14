@@ -21,22 +21,39 @@ tauri-build = { version = "2.6.3", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.11.3", features = ["protocol-asset", "devtools"] }
-tauri-plugin-log = "2"
-tauri-plugin-fs = "2"
-tauri-plugin-dialog = "2"
-tauri-plugin-shell = "2.3.6"
-tauri-plugin-opener = "2.5.5"
-tauri-plugin-single-instance = "2.4.4"
-tauri-plugin-updater = "2"
-tauri-plugin-process = "2"
+# Tauri and its plugins are declared with a tilde -- `~2.7` is 2.7.x and
+# nothing beyond -- and not with the caret cargo assumes, which would be
+# "anything below 3.0".
+#
+# The reason is the other half of this application. Each plugin is a Rust
+# crate *and* an npm package released together, and the Tauri CLI refuses to
+# build when the two are not on the same major/minor. The npm side is pinned
+# to exact versions in package.json, so a caret here means any regeneration of
+# Cargo.lock -- adding one dependency is enough -- can carry a plugin to a new
+# minor on its own and stop the build with a mismatch, no source file having
+# changed. That is what happened when the window-state plugin was added: cargo
+# read "2.4.1" as "2.4.1 or later", took 2.5.1, which asks for tauri 2.13,
+# and dialog and fs went up with it, against npm packages that had not moved.
+#
+# So the rule is: the number here is the minor of the npm package beside it in
+# package.json, and the two are raised together, deliberately. A plugin that
+# then demands a newer tauri fails to resolve, which is the conversation one
+# wants to have, rather than a toolchain moved quietly overnight.
+tauri = { version = "~2.11", features = ["protocol-asset", "devtools"] }
+tauri-plugin-log = "2"                   # no npm counterpart in use
+tauri-plugin-fs = "~2.5"                 # @tauri-apps/plugin-fs 2.5.1
+tauri-plugin-dialog = "~2.7"             # @tauri-apps/plugin-dialog 2.7.3
+tauri-plugin-shell = "~2.3"              # @tauri-apps/plugin-shell 2.3.6
+tauri-plugin-opener = "~2.5"             # @tauri-apps/plugin-opener 2.5.5
+tauri-plugin-single-instance = "~2.4"    # no npm counterpart
+tauri-plugin-updater = "~2.11"           # @tauri-apps/plugin-updater 2.11.0
+tauri-plugin-process = "~2.3"            # @tauri-apps/plugin-process 2.3.1
 # The window's size and place, kept from one run to the next. Rust-side only:
 # the plugin restores the state when the window is created, which is before the
 # webview could ask for it, so nothing flashes at its default size first.
-# 2.4.1 and not the newest 2.5.1: that one asks for rustc 1.94 and tauri 2.13,
-# where this one keeps the crate's declared 1.77.2 and tauri 2.8.2, so it
-# drops in without moving the toolchain or the lock file's tauri.
-tauri-plugin-window-state = "2.4.1"
+# Held at 2.4.x: 2.5.1 asks for rustc 1.94 and tauri 2.13, where this one keeps
+# the crate's declared 1.77.2 and tauri 2.8.2 and so asks nothing of anybody.
+tauri-plugin-window-state = "~2.4"       # no npm counterpart
 # `net` et `sync` pour le relais Jupyter (src/jupyter.rs) : la première est ce
 # dont tokio-tungstenite se sert pour ouvrir la connexion, la seconde porte le
 # canal qui mène les messages sortants à la tâche d'écriture.
