@@ -179,7 +179,16 @@ The amplitude spectrum of the measured signal, with the fitted envelope.
 :::
 ```
 
-`:width:` takes any CSS length -- `300px`, `4em`, `70%` -- and is honoured as written, so a wide diagram may legitimately exceed the column with `:width: 120%`. For `:height:`, use an absolute unit.
+`:width:` takes any CSS length -- `300px`, `4em`, `70%` -- and is honored as written, so a wide diagram may legitimately exceed the column with `:width: 120%`. For `:height:`, use an absolute unit.
+
+:::{figure} figures/spectrum.png
+:label: fig-spectrum
+:width: 25%
+:align: center
+:alt: Amplitude spectrum of the measured signal
+
+The amplitude spectrum of the measured signal, with the fitted envelope.
+:::
 
 A table is the same shape, around a markdown table:
 
@@ -195,6 +204,16 @@ A table is the same shape, around a markdown table:
 ```
 
 `{list-table}` and `{csv-table}` are there for tables that are painful to write by hand, and a `{csv-table}` reads its body exactly as mystmd does, down to the answers on a quoted separator or a newline inside a field.
+
+:::{table} Measured values
+:label: tbl-values
+:align: center
+
+| Frequency | Amplitude |
+| --- | --- |
+| 50 Hz | 1.00 |
+| 100 Hz | 0.43 |
+:::
 
 An equation gets a number by being given a label:
 
@@ -315,7 +334,7 @@ The method follows [@shannon1948].
 [bibliography]
 ```
 
-Keys are completed as you type, a hover shows the reference, and the style -- numeric or author-year -- is also a frontmatter setting (`citation-style`). See [scientific authoring](scientific-authoring.md).
+Keys are completed as you type; a hover shows the reference, and the style -- numeric or author-year -- is also a frontmatter setting (`citation-style`). See [scientific authoring](scientific-authoring.md).
 
 :::{figure} figures/bibliography.gif
 :name: tut-bibliography
@@ -333,7 +352,11 @@ Two conveniences that save a surprising amount of time when writing a course.
 
 %  EXPLAIN: "rename it to something you would willingly type in a `{ref}`"
 
-**Paste a table** from a spreadsheet or a web page and the tab-separated text arrives untouched, as it always did -- a paste must never surprise. A notice then appears offering to convert what was just inserted into a MyST table, with a button; ignore it and it fades, press it and a single undo brings the text back. See [clipboard](clipboard.md).
+**Paste a table** from a spreadsheet or a web page and the tab-separated text arrives untouched, as it always did -- a paste must never surprise. A notice then appears offering to convert what was just inserted into a MyST table, with a button; ignore it and it fades, press it and a single undo brings the text back. 
+
+**Paste Rich text** -- A fragment copied from a web page or a word processor carries its markup in the clipboard — headings, lists, quotes, code, links — and pasting it as text flattens every one of them. The same notice therefore offers to convert it to Markdown, on the same terms: the paste itself is untouched, the offer is one button, and one undo puts the text back.
+
+See [clipboard](clipboard.md).
 
 % COMPLETE : pasting rich text with optional markdown conversion
 
@@ -379,8 +402,7 @@ A single expression inside a sentence is the `{eval}` role: `` {eval}`x.mean()` 
 
 ### Making a cell adjustable
 
-This is the feature to reach for when a demonstration needs a knob, and it is
-deliberately *not* ipywidgets:
+This is the feature to reach for when a demonstration needs a knob, and it is deliberately *not* ipywidgets:
 
 ```md
 :::{code-cell}
@@ -394,16 +416,9 @@ window = 'hann'
 :::
 ```
 
-A strip of controls appears under the cell -- a slider for a range, a checkbox
-for a boolean, a dropdown for a list -- with a single **Apply**. Apply rewrites
-the cell's own assignment (`n = 12` becomes `n = 37`) and runs it. That is the
-whole design: the cell stays plain Python that reads a variable its first line
-sets, so it runs identically in Jupyter, under `myst build --execute`, or for a
-reader who copies it out. Add `auto` to the list and the cell runs by itself
-when a control is released -- good exactly as long as the cell is quick.
+A strip of controls appears under the cell -- a slider for a range, a checkbox for a boolean, a dropdown for a list -- with a single **Apply**. Apply rewrites the cell's own assignment (`n = 12` becomes `n = 37`) and runs it. That is the whole design: the cell stays plain Python that reads a variable its first line sets, so it runs identically in Jupyter, under `myst build --execute`, or for a reader who copies it out. Add `auto` to the list and the cell runs by itself when a control is released -- good exactly as long as the cell is quick.
 
-Declare a float as a float (`z = 1.0..3.0`, or `t = 0..10 step 0.5`): in Python
-`2` and `2.0` are not the same thing.
+Declare a float as a float (`z = 1.0..3.0`, or `t = 0..10 step 0.5`): in Python `2` and `2.0` are not the same thing.
 
 :::{figure} figures/code-cell-vars.gif
 :name: tut-params
@@ -415,18 +430,9 @@ assignment rewritten in the source when Apply is pressed.
 
 ### Widgets, and which engine answers
 
-Real `ipywidgets` need a real kernel, and Pyodide is not one. The desktop
-application can run the cells of a document on a **local Jupyter kernel**
-instead -- *Use a local Jupyter kernel*, in Settings, off by default since
-turning it on means the editor will start a Python process the first time a
-cell runs.
+Real `ipywidgets` need a real kernel, and Pyodide is not one. The desktop application can run the cells of a document on a **local Jupyter kernel** instead -- *Use a local Jupyter kernel*, in Settings, off by default since turning it on means the editor will start a Python process the first time a cell runs.
 
-With a kernel, everything above is unchanged -- a cell does not know which
-engine answers it -- and three things are added: widget views are rendered, so
-an `ipywidgets` slider or an interactive plot works; the real filesystem is
-there, the kernel being placed in the document's folder; and a runaway loop can
-actually be interrupted. The cost is a kernel to install, a few seconds at
-first start, and a document that no longer runs for a reader who has nothing.
+With a kernel, everything above is unchanged -- a cell does not know which engine answers it -- and three things are added: widget views are rendered, so an `ipywidgets` slider or an interactive plot works; the real filesystem is accessible, the kernel being placed in the document's folder; and a runaway loop can actually be interrupted. The cost is a kernel to install, a few seconds at first start, and a document that no longer runs for a reader who has nothing.
 
 ```md
 :::{code-cell} python
@@ -439,9 +445,7 @@ display(w.VBox([s, out]))
 :::
 ```
 
-So: **parameters with Pyodide, widgets with a kernel**. A document meant to be
-read by others, or published as a site, is better off with parameters -- they
-survive the export and ask nothing of the reader.
+So: **parameters with Pyodide, widgets with a kernel**. A document meant to be read by others, or published as a site, is better off with parameters -- they survive the export and ask nothing of the reader.
 
 % Figure to add -- a capture of an ipywidgets slider driving a plot in a cell
 % running on a local Jupyter kernel, with the engine shown in the status bar.
@@ -454,7 +458,7 @@ survive the export and ask nothing of the reader.
 % status bar names the engine answering the document.
 % :::
 
-A **quiz** from the labquiz package is a cell in disguise, shown as a button:
+A **quiz** from the [labquiz package](https://labquiz.readthedocs.io/en/latest/) is a cell in disguise, shown as a button:
 
 ```md
 :::{quiz} quiz quiz7
@@ -465,8 +469,7 @@ A **quiz** from the labquiz package is a cell in disguise, shown as a button:
 
 ## 11. The same document as a deck
 
-The slide view (`Mod-Shift-m`) cuts the document into slides without a separate
-file. The cuts are markers written in the text:
+The slide view (`Mod-Shift-m`) cuts the document into slides without a separate file. The cuts are markers written in the text:
 
 ```md
 First slide.
@@ -480,15 +483,9 @@ Second slide.
 Revealed after it.
 ```
 
-`+++` ends a slide and `++++` ends a *fragment*, the part after it being
-revealed separately while presenting. `---` and `----` mean the same two things,
-and `slides.marker` picks one spelling if you want the other back as a
-horizontal rule. A document written before any of this can be cut at its
-headings instead, with `cutAtHeading: 2`. Nothing inside a fenced block cuts
-anything, so a `#` comment in a Python cell is safe.
+`+++` ends a slide and `++++` ends a *fragment*, the part after it being revealed separately while presenting. `---` and `----` mean the same two things, and `slides.marker` picks one spelling if you want the other back as a horizontal rule. A document written before any of this can be cut at its headings instead, with `cutAtHeading: 2`. Nothing inside a fenced block cuts anything, so a `#` comment in a Python cell is safe.
 
-Remember markdown's own rule: **a blank line before the marker**, or `---`
-under a line of text is a setext heading rather than a rule.
+Remember markdown's own rule: **a blank line before the marker**, or `---` under a line of text is a setext heading rather than a rule.
 
 The deck's shape belongs to the document, in its frontmatter:
 
@@ -503,9 +500,7 @@ slides:
   cutAtHeading: 2
 ```
 
-and a single slide answers for itself in a block of `%` comments written
-directly under its marker -- where the completion offers the keys as soon as you
-type `%`:
+and a single slide answers for itself in a block of `%` comments written directly under its marker -- where the completion offers the keys as soon as you type `%`:
 
 ```md
 +++
@@ -516,11 +511,7 @@ type `%`:
 # One big idea
 ```
 
-`% hidden: true` takes a slide out of the deck while leaving the text in the
-document, which is how a paragraph meant for the reader stays out of the
-projection. Code cells run during the presentation, which is the reason to
-prepare a lecture this way at all. See [slides](slides.md) for the header,
-footer, background, transitions, the laser pointer and the panorama.
+`% hidden: true` removes a slide from the deck while leaving the text in the document, so a paragraph meant for the reader stays out of the projection. Code cells can run during the presentation. See [slides](slides.md) for the header, footer, background, transitions, the laser pointer and the panorama.
 
 :::{figure} figures/demo.gif
 :name: tut-slides
@@ -543,16 +534,9 @@ measured at projector size.
 
 ## 12. Getting it out
 
-Exports are produced by **mystmd**, which the editor runs as an external
-command and does not bundle. Install Node.js 22 or later, then mystmd; the
-editor finds both the first time and records where they are. See
-[export](export.md).
+Exports are produced by **mystmd**, which the editor runs as an external command and does not bundle. Install Node.js 22 or later, then mystmd; the editor finds both the first time and records where they are. See [export](export.md).
 
-The 📦 menu then offers **PDF**, **LaTeX** and **Word**, each running
-`myst build` in the document's folder, the document being saved first. Two
-things mystmd requires and cannot invent -- a `myst.yml` project and an
-`exports:` entry in the document's frontmatter -- are proposed by the editor
-with a button that sets them up and exports in one go:
+The 📦 menu then offers **PDF**, **LaTeX** and **Word**, each running `myst build` in the document's folder, the document being saved first. Two things mystmd requires and cannot invent -- a `myst.yml` project and an `exports:` entry in the document's frontmatter -- are proposed by the editor with a button that sets them up and exports in one go:
 
 ```yaml
 exports:
@@ -560,20 +544,11 @@ exports:
     template: arxiv_nips
 ```
 
-**Export HTML (rendered)** writes the preview as it stands, stylesheets
-inlined, and needs no project at all. **myst build (whole project)** and
-**Start the MyST site** are there for a document that is part of a site.
+**Export HTML (rendered)** writes the preview as it stands, stylesheets inlined, and needs no project at all. **myst build (whole project)** and **Start the MyST site** are there for a document that is part of a site.
 
-From the slide view, two more: **Export slides (HTML)** writes one standalone
-file that opens as a deck in a browser -- and printing it from there, at the
-slide's own dimensions, is how a slide PDF is made. **Export slides (LaTeX
-Beamer)** writes a `-beamer-body.tex` holding the frames alone, for dropping
-into a larger LaTeX document, and a minimal wrapper to compile as a check. It
-is an export, not a rendering: Beamer breaks lines its own way, so a slide that
-fits here may overflow there.
+From the slide view, two more: **Export slides (HTML)** writes one standalone file that opens as a deck in a browser -- and printing it from there, at the slide's own dimensions, is how a slide PDF is made. **Export slides (LaTeX Beamer)** writes a `-beamer-body.tex` holding the frames alone, for dropping into a larger LaTeX document, and a minimal wrapper to compile as a check. It is an export, not a rendering: Beamer breaks lines its own way, so a slide that fits here may overflow there.
 
-Coming the other way, a `.ipynb` **notebook opens like any other document**,
-converted to MyST as it is read, and *Save As* writes one back.
+Coming the other way, a `.ipynb` **notebook opens like any other document**, converted to MyST as it is read, and *Save As* writes one back.
 
 :::{figure} figures/exports.gif
 :name: tut-exports
@@ -585,23 +560,8 @@ frontmatter.
 
 ## 13. Where to go next
 
-The syntax, family by family, is in [the syntax
-overview](syntax-overview.md), and the exhaustive list of what the editor
-understands -- with, for each directive, where it comes from -- is in
-[directives and roles](directives-and-roles.md).
+The syntax, family by family, is in [the syntax overview](syntax-overview.md), and the exhaustive list of what the editor understands -- with, for each directive, where it comes from -- is in [directives and roles](directives-and-roles.md).
 
-Beyond that, by subject: [scientific authoring](scientific-authoring.md) for
-the frontmatter, numbering and bibliography; [executable
-content](executable-content.md) for everything about cells, namespaces and
-kernels; [slides](slides.md) for the deck; [export](export.md) for the build
-chain; [completion](completion.md) for what the editor proposes as you type;
-[include](include.md) and [toc](toc.md) for multi-file documents;
-[document organisation](document-organisation.md) for the outline and
-navigation; [customisation](customisation.md) and [the customisation
-reference](customisation-reference.md) for `config.json`; and
-[keyboard shortcuts](keyboard_shortcuts_en.md) for the bindings.
+Beyond that, by subject: [scientific authoring](scientific-authoring.md) for the frontmatter, numbering and bibliography; [executable content](executable-content.md) for everything about cells, namespaces and kernels; [slides](slides.md) for the deck; [export](export.md) for the build chain; [completion](completion.md) for what the editor proposes as you type; [include](include.md) and [toc](toc.md) for multi-file documents; [document organisation](document-organisation.md) for the outline and navigation; [customisation](customisation.md) and [the customisation reference](customisation-reference.md) for `config.json`; and [keyboard shortcuts](keyboard_shortcuts_en.md) for the bindings.
 
-For MyST itself, [mystmd.org/guide](https://mystmd.org/guide/) is the
-reference: the [typography](https://mystmd.org/guide/typography) and
-[directives](https://mystmd.org/guide/directives) pages in particular say what
-the language offers independently of any editor.
+For MyST itself, [mystmd.org/guide](https://mystmd.org/guide/) is the reference: the [typography](https://mystmd.org/guide/typography) and [directives](https://mystmd.org/guide/directives) pages in particular say what the language offers independently of any editor.
