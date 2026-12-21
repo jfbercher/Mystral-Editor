@@ -230,7 +230,180 @@ const Subtitle = styled.div`
       text-decoration: underline;
     }
   }
+
+  /* The working folder's name, which opens the menu of what can be opened
+     from it. Written into the subtitle by the application layer, which is the
+     only one that knows there is a file system at all. */
+  .workdir-chip {
+    cursor: pointer;
+    color: var(--accent-dark);
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .workdir-caret {
+    margin-left: 3px;
+    font-size: 0.8em;
+  }
 `;
+
+/**
+ * The menu behind the working folder's name.
+ *
+ * Anchored to the bar rather than to the subtitle: the title block clips what
+ * overflows it, which is what keeps a long title from pushing the buttons
+ * about, and a menu drawn inside it would be cut off at the first line. The
+ * bar is `position: sticky`, so it is a positioned ancestor already.
+ */
+const FolderMenuBox = styled.div`
+  position: absolute;
+  top: var(--topbar-h, 60px);
+  z-index: 30;
+  min-width: 16em;
+  max-width: 32em;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--panel-bg);
+  color: var(--char-col);
+  border: 1px solid var(--border);
+  border-radius: var(--border-radius, 6px);
+  box-shadow: 0 2px 10px var(--box-shadow);
+  font-family: "Lato";
+  font-size: 0.8rem;
+  text-align: left;
+
+  .folder-path {
+    padding: 2px 10px 4px;
+    opacity: 0.6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: rtl;
+  }
+
+  button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 3px 10px;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:hover {
+      background: var(--button-bg-hover);
+    }
+  }
+
+  .folder-note {
+    padding: 3px 10px;
+    opacity: 0.6;
+  }
+
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 4px 0;
+  }
+`;
+
+/** Covers the window so that the next click anywhere closes the menu. */
+const MenuBackdrop = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+`;
+
+/**
+ * One folder at a time, walked rather than flattened.
+ *
+ * A project puts its chapters in `sections/` and its pictures in `figures/`,
+ * so a flat list of everything underneath would be long, slow to build and
+ * mostly pictures. The menu therefore reads one folder when it opens it, and
+ * the folders inside it are entries one steps into -- a small file browser,
+ * which is what the question "what else is there to open?" really asks.
+ *
+ * `browser` is the application layer's: it alone knows whether a folder here
+ * is a path or a handle. See `folderBrowser` in mystState.
+ */
+const FolderMenu = ({ browser, left, onClose }) => {
+  // Where we are, as the folders stepped into since the root. The root itself
+  // is read again each time rather than kept: it changes when the document
+  // changes, and a menu holding the folder of a tab one has left would be a
+  // small lie that is hard to see.
+  const [stack, setStack] = useState([]);
+  const [listing, setListing] = useState(null);
+  const [failure, setFailure] = useState(null);
+
+  const root = browser.current?.() ?? null;
+  const here = stack.length ? stack[stack.length - 1].ref : root;
+  const path = [browser.name?.(root) || "…", ...stack.map((f) => f.name)].join(" / ");
+
+  useEffect(() => {
+    let alive = true;
+    setListing(null);
+    setFailure(null);
+    Promise.resolve()
+      .then(() => browser.list(here))
+      .then(
+        (result) => alive && setListing(result),
+        (err) => alive && setFailure(String(err?.message ?? err)),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [here]);
+
+  const open = async (ref) => {
+    onClose();
+    try {
+      await browser.open(ref);
+    } catch (err) {
+      console.warn("[folder] could not open:", err);
+    }
+  };
+
+  const empty = listing && !listing.folders.length && !listing.files.length;
+
+  return (
+    <>
+      <MenuBackdrop onClick={onClose} />
+      <FolderMenuBox style={{ left: `${left}px` }} onClick={(ev) => ev.stopPropagation()}>
+        <div className="folder-path" title={path}>
+          {path}
+        </div>
+        {stack.length > 0 && (
+          <button type="button" onClick={() => setStack(stack.slice(0, -1))}>
+            ← {stack.length > 1 ? stack[stack.length - 2].name : browser.name?.(root) || "…"}
+          </button>
+        )}
+        {!root && <div className="folder-note">No folder yet.</div>}
+        {root && listing === null && !failure && <div className="folder-note">reading…</div>}
+        {failure && <div className="folder-note">{failure}</div>}
+        {empty && <div className="folder-note">Nothing to open here.</div>}
+        {listing?.folders.map((folder) => (
+          <button key={`d:${folder.name}`} type="button" onClick={() => setStack([...stack, folder])} title={folder.name}>
+            📁 {folder.name}
+          </button>
+        ))}
+        {listing?.folders.length > 0 && listing?.files.length > 0 && <hr />}
+        {listing?.files.map((file) => (
+          <button key={`f:${file.name}`} type="button" onClick={() => open(file.ref)} title={file.name}>
+            {file.name}
+          </button>
+        ))}
+      </FolderMenuBox>
+    </>
+  );
+};
 
 const Alert = styled(DefaultButton)`
   padding: 0px 15px;
@@ -540,6 +713,21 @@ export const EditorTopbar = ({ alert, buttons }) => {
   const { options, editorView, collab, suggestMode } = useContext(MystState);
   const titleHtml = useComputed(() => purify.sanitize(renderMdLinks(options.title.value)));
   const subtitleHtml = useComputed(() => purify.sanitize(renderMdLinks(options.subtitle.value)));
+  // Open, and where. The offset is measured from the bar at the moment of the
+  // click and kept in pixels: the bar is the positioned ancestor, so a
+  // difference of two rectangles taken in the same pass is right whatever the
+  // interface is zoomed to.
+  const [folderMenuLeft, setFolderMenuLeft] = useState(null);
+
+  /** Opens or closes the folder menu when the event landed on the chip. */
+  const toggleFolderMenu = (target) => {
+    const chip = target?.closest?.(".workdir-chip");
+    if (!chip || !options.folderBrowser.value) return false;
+    const bar = chip.closest("#topbar");
+    const left = bar ? chip.getBoundingClientRect().left - bar.getBoundingClientRect().left : 0;
+    setFolderMenuLeft(folderMenuLeft === null ? left : null);
+    return true;
+  };
   const emptyDiff = useSignal(false);
 
   function setMode(value) {
@@ -644,12 +832,28 @@ export const EditorTopbar = ({ alert, buttons }) => {
               <Subtitle
                 id="document-subtitle"
                 dangerouslySetInnerHTML={{ __html: subtitleHtml.value }}
-                onClick={(ev) => options.onSubtitleClick.value?.(ev)}
+                onClick={(ev) => {
+                  // The folder's name is written into the subtitle as HTML by
+                  // whoever set it, so the click is recognised by what it
+                  // landed on rather than by a handler of its own.
+                  if (toggleFolderMenu(ev.target)) return;
+                  options.onSubtitleClick.value?.(ev);
+                }}
+                // It says `role="button"`, so it answers to a keyboard like
+                // one. Nothing else in the subtitle is focusable, so this
+                // costs one test on a line nobody types in.
+                onKeyDown={(ev) => {
+                  if (ev.key !== "Enter" && ev.key !== " ") return;
+                  if (toggleFolderMenu(ev.target)) ev.preventDefault();
+                }}
               />
             )}
           </TitleBlock>
         )}
         {options.showTitle.value && appVersion && <Version title={appBuild ? `Built from ${appBuild}` : undefined}>v{appVersion}</Version>}
+        {folderMenuLeft !== null && options.folderBrowser.value && (
+          <FolderMenu browser={options.folderBrowser.value} left={folderMenuLeft} onClose={() => setFolderMenuLeft(null)} />
+        )}
       </div>
       <div className="side">
         {/* Avatars only make sense against a collaboration server: in local mode (the desktop app, or a browser opened without collab_server) Yjs syncs over a BroadcastChannel with no peer, so the user list can only ever hold the local user. */}

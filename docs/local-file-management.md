@@ -15,6 +15,14 @@ A dedicated menu bar handles documents on the local file system:
 - **Zoom** (Cmd/Ctrl +/-/0) in Tauri mode
 - **Jupyter notebook import and export**: a `.ipynb` file can be opened directly, converted to MyST Markdown on the fly, and *Save As* can write the document back to `.ipynb` -- code and text are carried over, cell outputs are not
 
+### The folder's name, in the bar
+
+The bar's second line names the document being edited and the folder it belongs to -- the document's own folder in the desktop application, the chosen working folder in the browser. That name is a control: clicking it opens the list of what can be opened from there, so that moving to the next chapter, to `myst.yml` or to a notebook costs one click rather than a trip through the file dialog.
+
+What is listed is what this editor opens as a document or as a configuration: `.md`, `.myst` and `.markdown`, `.yml` and `.yaml`, `.ipynb` and `.json`. A file already open in a tab is brought forward rather than opened twice.
+
+Subfolders are entries one steps into, with a line back at the top -- a small file browser rather than a flat listing. A project keeps its chapters in `sections/` and its pictures in `figures/`, so a single list of everything underneath would be long, mostly pictures, and rebuilt in full every time the menu is shown; one folder is read when it is opened, and no more. Machinery is left out: folders whose name begins with a dot, and `node_modules`, `_build`, `__pycache__`, `dist`, `target`, `venv`.
+
 ### Pasting an image
 
 An image in the clipboard — a screenshot, a picture copied from a page or a spreadsheet — is pasted into the document as a figure. The bytes are written beside the document, in a folder of their own, and a `{figure}` pointing at the new file is inserted with the caret on its caption line, which is empty and waiting:

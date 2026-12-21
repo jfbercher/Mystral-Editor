@@ -8,6 +8,10 @@ import { h } from "preact";
 import { config, configReady, getNewFileTemplate } from "./config.js";
 import { modeForDocument, rememberDocumentMode } from "./utils/viewMode.js";
 
+/** A folder's name goes into the bar as HTML, and may hold anything. */
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
 await configReady();
 
 
@@ -589,7 +593,12 @@ export function mountEditor(mnt_options) {
                 if (dir) dirName = typeof dir === 'string' ? localUtils.fileName(dir) : dir.name;
               }
 
-              subtitle.innerHTML = "Editing " + text + "  &emsp; - &emsp;   Working dir: " + dirName;
+              // The folder's name is a control, not a label: `workdir-chip`
+              // is what the bar listens for to open the menu of files that
+              // can be opened from there. Escaped, since a folder may be
+              // called anything at all and this is written as HTML.
+              const chip = `<span class="workdir-chip" role="button" tabindex="0" title="Open a file from this folder">${escapeHtml(dirName)}<span class="workdir-caret">\u25BE</span></span>`;
+              subtitle.innerHTML = "Editing " + escapeHtml(text) + "  &emsp; - &emsp;   Working dir: " + chip;
             });
           }
         });
@@ -643,6 +652,16 @@ export function mountEditor(mnt_options) {
       customDirectives: editorOptions.customDirectives ?? [],
       includeButtons: makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandleInTab),
       openFileInTab: openFileHandleInTab,
+      // The menu behind the folder's name in the bar. The folder is the one
+      // the bar names, which under Tauri is the document's own and in the
+      // browser the chosen working folder -- the same two the subtitle reads,
+      // so the menu can never list a folder other than the one on show.
+      folderBrowser: {
+        current: () => (isTauri ? localUtils.currentFileDir.value : workingDirectory.value),
+        name: (ref) => (typeof ref === "string" ? localUtils.fileName(ref) : (ref?.name ?? "")),
+        list: (ref) => localUtils.listDirectory(ref),
+        open: (ref) => openFileHandleInTab(ref),
+      },
       // `dict` is only the fallback now: a document's own frontmatter
       // `language:` wins, and config.json sets what applies when it declares
       // none. See extensions/spellchecker.js.

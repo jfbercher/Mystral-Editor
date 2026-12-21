@@ -322,6 +322,16 @@ const defaults = {
   captionFontSize: "0.9em",
   onPreviewClick: () => {},
   onSubtitleClick: () => false,
+  /**
+   * How to read and open the files of a folder, for the menu behind the
+   * working folder's name in the bar. Null in an embedded editor, which has no
+   * file system: the name is then plain text, as it has always been.
+   *
+   * `{ current(), name(ref), list(ref), open(ref) }` -- the application layer
+   * fills it in, since only it knows what a folder is here: a path under
+   * Tauri, a directory handle in a browser.
+   */
+  folderBrowser: null,
   onDiscardChanges: () => {},
   mermaidTheme: "neutral",
   cmDarkTheme: false,

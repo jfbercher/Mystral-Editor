@@ -230,6 +230,30 @@ function makeReadOnlyDirectoryHandle(files, name, prefix = "") {
       return makeReadOnlyDirectoryHandle(files, subName, next);
     },
 
+    /**
+     * The children of this level, as the real API yields them.
+     *
+     * The snapshot holds one flat map of paths, so a level's children are the
+     * distinct first segments of the paths under it: a segment with nothing
+     * after it is a file, one with a slash after it is a folder. Added for the
+     * working-folder menu, which walks a directory rather than looking a name
+     * up in it -- the only thing the rest of the codebase ever did here.
+     */
+    async *values() {
+      const depth = prefix ? `${prefix}/` : "";
+      const seen = new Set();
+      for (const path of files.keys()) {
+        if (depth && !path.startsWith(depth)) continue;
+        const rest = path.slice(depth.length);
+        const slash = rest.indexOf("/");
+        const child = slash === -1 ? rest : rest.slice(0, slash);
+        const key = `${slash === -1 ? "f" : "d"}:${child}`;
+        if (!child || seen.has(key)) continue;
+        seen.add(key);
+        yield slash === -1 ? await this.getFileHandle(child) : makeReadOnlyDirectoryHandle(files, child, `${depth}${child}`);
+      }
+    },
+
     async getFileHandle(fileName, options = {}) {
       if (options.create) throw new DOMException(READ_ONLY, "NoModificationAllowedError");
       const full = prefix ? `${prefix}/${fileName}` : fileName;
@@ -922,4 +946,83 @@ export async function saveBackupFile(currentHandleOrPath, content) {
       return false;
     }
   }
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Reading a folder, for the menu behind the working folder's name
+ * ------------------------------------------------------------------ */
+
+/**
+ * What the working-folder menu offers to open.
+ *
+ * Markdown in its three spellings, the two YAML ones, notebooks and JSON --
+ * the files this editor opens as documents or as configuration. `.bib` is
+ * deliberately absent: a bibliography belongs to a document and is chosen
+ * through it, not opened on its own.
+ */
+export const FOLDER_FILE_EXTENSIONS = [".md", ".myst", ".markdown", ".yml", ".yaml", ".ipynb", ".json"];
+
+/**
+ * Folders never worth walking into from that menu: machinery rather than
+ * documents. Dot-folders go with them, by the rule rather than by name.
+ */
+const FOLDER_MENU_SKIP = new Set(["node_modules", "_build", "__pycache__", "dist", "target", "venv", ".venv"]);
+
+/**
+ * The folders and the eligible files of one directory, sorted by name.
+ *
+ * One function for the three shapes a directory takes here: a path, under
+ * Tauri; a real `FileSystemDirectoryHandle`, in a browser that has one; and
+ * the read-only snapshot `pickDirectoryWithInput` builds, which now answers
+ * `values()` like the other two. Each entry carries the reference its own kind
+ * needs -- a path or a handle -- so that opening a file asks nothing more of
+ * the caller than passing it back.
+ *
+ * One level, never recursive: the menu walks down a folder at a time, which
+ * costs one read per folder opened rather than a sweep of the whole project
+ * every time the menu is shown.
+ *
+ * @param {string|FileSystemDirectoryHandle|null} dirRef
+ * @returns {Promise<{folders: {name: string, ref: any}[], files: {name: string, ref: any}[]}>}
+ */
+export async function listDirectory(dirRef, { extensions = FOLDER_FILE_EXTENSIONS } = {}) {
+  const empty = { folders: [], files: [] };
+  if (!dirRef) return empty;
+
+  const eligible = (name) => extensions.some((ext) => name.toLowerCase().endsWith(ext));
+  const keepFolder = (name) => !name.startsWith(".") && !FOLDER_MENU_SKIP.has(name);
+  const folders = [];
+  const files = [];
+
+  try {
+    if (typeof dirRef === "string") {
+      const { readDir } = await import("@tauri-apps/plugin-fs");
+      const base = dirRef.replace(/[/\\]+$/, "");
+      for (const entry of await readDir(dirRef)) {
+        const ref = `${base}/${entry.name}`;
+        if (entry.isDirectory) {
+          if (keepFolder(entry.name)) folders.push({ name: entry.name, ref });
+        } else if (eligible(entry.name)) {
+          files.push({ name: entry.name, ref });
+        }
+      }
+    } else if (typeof dirRef.values === "function") {
+      for await (const handle of dirRef.values()) {
+        if (handle.kind === "directory") {
+          if (keepFolder(handle.name)) folders.push({ name: handle.name, ref: handle });
+        } else if (eligible(handle.name)) {
+          files.push({ name: handle.name, ref: handle });
+        }
+      }
+    } else {
+      return empty;
+    }
+  } catch (err) {
+    console.warn("[folder] could not be read:", err);
+    throw err;
+  }
+
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+  return { folders: folders.sort(byName), files: files.sort(byName) };
 }

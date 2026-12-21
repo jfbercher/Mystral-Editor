@@ -101,7 +101,7 @@ A dedicated menu bar handles documents on the local file system:
 - **Save** and **Save As**
 - **Autosave** with a configurable interval in `config.json` (enabled by default)
 - **Backup save** on demand
-- **Working directory management**: used for local image path resolution
+- **Working directory management**: used for local image path resolution. Its name in the bar is also a menu: clicking it lists the files that can be opened from that folder -- markdown, YAML, notebooks and JSON -- with subfolders one steps into, and opens the one chosen (bringing its tab forward if it is already open)
 - **Document statistics** (word, paragraph, line and character counts)
 - **Zoom** (Cmd/Ctrl +/-/0) in Tauri mode
 - **Jupyter notebook import and export**: a `.ipynb` file can be opened directly, converted to MyST Markdown on the fly, and *Save As* can write the document back to `.ipynb` -- code and text are carried over, cell outputs are not
