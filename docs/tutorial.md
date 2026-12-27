@@ -1,13 +1,15 @@
 ---
-title: Tutorial -- writing a document with Mystral Editor
-subtitle: Mystral Editor
+title: Tutorial
+subtitle: Writing a document with Mystral Editor
 authors:
   - jfbercher
   - with a draft by Claude code
 date: 2026-12-12
+numbering:
+  headings: false
 ---
 
-This is a guided path rather than a reference. It starts with an empty file and ends with a document that carries numbered figures, cross-references, a bibliography, executable Python, a deck of slides and an export -- in that order, because that is roughly the order in which one needs them. Each step is short and self-contained: follow them in sequence the first time, and come back to a single one later.
+This is a guided path rather than a reference. It starts with an empty file and ends with a document that includes numbered figures, cross-references, a bibliography, executable Python, a deck of slides, and an export—in that order, because that is roughly the order you need them. Each step is short and self-contained: follow them in sequence the first time, and come back to a single one later.
 
 Its companion is [the syntax overview](syntax-overview.md), which lists the constructions by family rather than by the order of use. When this tutorial says *write a figure*, the overview says *everything a figure can take*. The deeper notes -- [directives and roles](directives-and-roles.md), [executable content](executable-content.md), [slides](slides.md), [export](export.md) -- are the layer below that, and are linked where they apply.
 
