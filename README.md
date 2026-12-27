@@ -1,5 +1,5 @@
 
-[![License](https://img.shields.io/pypi/l/labquizbundle.svg)](https://pypi.org/project/labquizbundle/)
+[![License](https://img.shields.io/pypi/m/mystral-editor.svg)](https://pypi.org/project/mystral-editor/)
 [![Documentation Status](https://readthedocs.org/projects/mystral-editor/badge/?version=latest)](https://mystral-editor.readthedocs.io/en/latest/)   
 
 Sponsor:
