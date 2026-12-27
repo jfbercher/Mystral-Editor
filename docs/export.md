@@ -54,31 +54,50 @@ A `template:` line is written only when `config.json` names one for that format,
 
 ### The plugins the editor installs
 
-Two things a document does here have no equivalent in `mystmd` and would vanish
-from every export without help: what the Pyodide cells computed, which `mystmd`
-never executed and therefore knows nothing about, and the `exercise` /
-`solution` pair, which it parses and then has no writer for. Two small mystmd
-plugins carry both across.
+Several things a document does here have no equivalent in `mystmd`, and each one would vanish from every export without help. A directive it does not know is emptied of its content at parse time; a node it parses but has no writer for is dropped *together with its children*; and what the Pyodide cells computed it never saw at all, never having run them. Seven small plugins carry all of it across. They are ordinary mystmd plugins, written into `myst-plugins/` beside `myst.yml`, so the project builds for anyone who opens it, with `myst build` alone and without this editor.
 
-They are written into `myst-plugins/` beside `myst.yml` when the editor sets a
-project up, and declared there:
+**`pyodide-outputs.mjs`** fills the empty `outputs` node that mystmd leaves beside every `{code-cell}` with what the editor's cells produced, read from the manifest written under `_build/pyodide`. It is what makes a figure computed here appear in the PDF and on the site; see *Cells that stay executable on the site*, below.
+
+**`exercise-admonition.mjs`** rescues the `exercise` / `solution` pair. `myst-ext-exercise` produces those nodes and no static writer knows them, so they are retyped as titled admonitions carrying the numbers mystmd had already given them.
+
+**`float-lists.mjs`** teaches mystmd the editor's `{list-of-figures}` and `{list-of-tables}`, which become `\listoffigures` and `\listoftables` so that LaTeX builds the list from the figures it numbered itself. It also carries the short captions declared with `% shortcaption:` and the markers the `.tex` post-processing reads to wrap a floated figure.
+
+**`cards-grids.mjs`** answers the same defect for `{card}`, `{grid}`, `{grid-item}` and `{details}`: `myst-to-tex` reports an unhandled conversion and drops each node with its children, so a document whose content lives in cards would export as a document with holes. They are retyped, for file builds only -- on a site the theme draws them itself.
+
+**`quiz.mjs`** turns the editor's `{quiz}` into what it really is, an executable cell running `quiz.show('key')`, so that a reader of the site can play it with the in-browser kernel.
+
+**`marks.mjs`** carries `~~struck out~~` and `==highlighted==`, neither of which is Markdown to mystmd.
+
+**`text-sizes.mjs`** declares the ten LaTeX size commands as roles and as directives -- `` {small}`…` `` and `:::{small}` -- so that a size written here survives a build; see [directives and roles](directives-and-roles.md).
+
+Beside them, and not a plugin, is **`mystral-site.css`**, declared as the site's `style`: the class travels to a site by itself, the meaning of the word does not, so the stylesheet is what makes a floated figure float, a highlight yellow and a `{Large}` large on the published page.
+
+Three of them need to know where the build is going, because the answer is not the same. A site reads a `span` or a `div` of a class; the Word writer drops both, with their children, so a file build gets the text bare, wrapped in raw LaTeX where LaTeX can use it. The editor sets `MYSTRAL_STATIC=1` for its own `.tex`, `.pdf` and `.docx` exports and a site build sets nothing, which is the only thing a plugin ever learns about its destination. A `myst build --docx` run by hand, outside the editor, therefore takes the site's shape: prefix it with `MYSTRAL_STATIC=1` to get what the editor gets.
+
+They are declared in the project file:
 
 ```yaml
 project:
   plugins:
     - myst-plugins/exercise-admonition.mjs
-    - myst-plugins/marks.mjs
-    - myst-plugins/cards-grids.mjs
     - myst-plugins/pyodide-outputs.mjs
     - myst-plugins/float-lists.mjs
     - myst-plugins/quiz.mjs
+    - myst-plugins/cards-grids.mjs
+    - myst-plugins/marks.mjs
+    - myst-plugins/text-sizes.mjs
   static_files:
     - _build/pyodide
+  site:
+    options:
+      style: myst-plugins/mystral-site.css
 ```
 
-In the project rather than referenced from the application, so that the projectbuilds for anyone who opens it, with `myst build` alone and without thiseditor. They are kept in step with the application — rewritten when they differ,before an export, a build or a site start — but `myst.yml` itself is nevertouched again after the project is created. **A project made before this existed, or set up by hand, needs those lines added once.** Without them nothing fails: the figures are simply absent, which is the hardest kind of defect to attribute.
+The files are kept in step with the application -- rewritten whenever they differ, before an export, a build or a site start. The declarations are added when the project is created and, for a project that already names these plugins, completed afterwards: one that said yes to the set is given the entries that arrived later, with a message saying which and why. A project that has never had them is never given them behind its author's back. **A project made before any of this existed, or set up by hand, therefore needs those lines added once.** Nothing fails without them: the figures are simply absent, which is the hardest kind of defect to attribute.
 
 `static_files` is what makes the cell images reachable from the site: the editor writes them under `_build/pyodide`, and that entry copies the folder into the site's public folder under its own name.
+
+Each plugin carries, at the head of its own file, the measurement that justifies it -- what mystmd does without it, and what was tried before. They are a page each, and that page is where to look before changing one.
 
 (cells-that-stay-executable-on-the-site)=
 ### Cells that stay executable on the site
