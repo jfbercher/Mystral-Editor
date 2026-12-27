@@ -495,6 +495,7 @@ const tA = performance.now();
       extensions: ExtensionBuilder.basicSetup()
         .useLanguage(options.language.value, options.transforms.value)
         .useLineNumbers()
+        .useLineMap(text)
         .useCompartment(userExtensionsCompartment, [])
         // Prose only: a configuration file has no prose to check, and underlining
         // every key as a misspelling is noise in the one place where a red line
@@ -507,9 +508,6 @@ const tA = performance.now();
         .if(options.collaboration.value.commentsEnabled, (b) => b.useComments({ ycomments: collab.value.ycomments }))
         .addUpdateListener((update) => {
           if (!update.docChanged) return;
-          // Apply every update immediately — coalescing this with the text sync dropped
-          // intermediate line shifts and broke dual-pane cursor/preview sync.
-          text.shiftLineMap(update);
           clearTimeout(renderTimer.current);
           /*renderTimer.current = setTimeout(() => {
             text.text.value = view.state.doc.toString();

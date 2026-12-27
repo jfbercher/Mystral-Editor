@@ -1,0 +1,128 @@
+diff --git a/src/components/CodeMirror.jsx b/src/components/CodeMirror.jsx
+index 241f45e3..dd40b685 100644
+--- a/src/components/CodeMirror.jsx
++++ b/src/components/CodeMirror.jsx
+@@ -495,6 +495,7 @@ const tA = performance.now();
+       extensions: ExtensionBuilder.basicSetup()
+         .useLanguage(options.language.value, options.transforms.value)
+         .useLineNumbers()
++        .useLineMap(text)
+         .useCompartment(userExtensionsCompartment, [])
+         // Prose only: a configuration file has no prose to check, and underlining
+         // every key as a misspelling is noise in the one place where a red line
+@@ -507,9 +508,6 @@ const tA = performance.now();
+         .if(options.collaboration.value.commentsEnabled, (b) => b.useComments({ ycomments: collab.value.ycomments }))
+         .addUpdateListener((update) => {
+           if (!update.docChanged) return;
+-          // Apply every update immediately — coalescing this with the text sync dropped
+-          // intermediate line shifts and broke dual-pane cursor/preview sync.
+-          text.shiftLineMap(update);
+           clearTimeout(renderTimer.current);
+           /*renderTimer.current = setTimeout(() => {
+             text.text.value = view.state.doc.toString();
+diff --git a/src/components/Diff.jsx b/src/components/Diff.jsx
+index 0b37c856..f763e684 100644
+--- a/src/components/Diff.jsx
++++ b/src/components/Diff.jsx
+@@ -50,10 +50,9 @@ const Diff = () => {
+           .if(options.collaboration.value.enabled, (b) => {
+             return b.useCollaboration({ collabClient: collab.value, editorView });
+           })
+-          .if(!options.collaboration.value.enabled, (b) => b.useDefaultHistory())
++          .if(!options.collaboration.value.enabled, (b) => b.useDefaultHistory().useLineMap(text))
+           .addUpdateListener((update) => {
+             if (!update.docChanged) return;
+-            text.shiftLineMap(update);
+             text.text.value = update.view.state.doc.toString();
+           })
+           .useExceptionSink(error)
+diff --git a/src/extensions/index.js b/src/extensions/index.js
+index 46e1fbaa..f3ee9581 100644
+--- a/src/extensions/index.js
++++ b/src/extensions/index.js
+@@ -1,4 +1,13 @@
+-import { lineNumbers, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, keymap } from "@codemirror/view";
++import {
++  lineNumbers,
++  highlightSpecialChars,
++  drawSelection,
++  dropCursor,
++  rectangularSelection,
++  crosshairCursor,
++  keymap,
++  ViewPlugin,
++} from "@codemirror/view";
+ import { Compartment, EditorSelection, EditorState, Facet, Prec } from "@codemirror/state";
+ import { EditorView } from "codemirror";
+ import { yCollab } from "y-codemirror.next";
+@@ -363,6 +372,18 @@ export class ExtensionBuilder {
+     return this;
+   }
+ 
++  /** Keeps text.lineMap in step with every document change, before the plugins added after this one read it. */
++  useLineMap(text) {
++    this.extensions.push(
++      ViewPlugin.define(() => ({
++        update(update) {
++          if (update.docChanged) text.shiftLineMap(update);
++        },
++      })),
++    );
++    return this;
++  }
++
+   disable(keys) {
+     this.base.push(Prec.highest(keymap.of(keys.map((key) => ({ key, run: () => true })))));
+     return this;
+diff --git a/src/text.js b/src/text.js
+index f9b96167..fb55bcd1 100644
+--- a/src/text.js
++++ b/src/text.js
+@@ -52,7 +52,7 @@ import IMurMurHash from "imurmurhash";
+ const SOURCE_IS_THE_PREVIEW = new Set(["yaml", "json"]);
+ 
+ import purify from "dompurify";
+-import { StateEffect } from "@codemirror/state";
++import { MapMode, StateEffect } from "@codemirror/state";
+ import { foldEffect, unfoldEffect, foldable, foldedRanges } from "@codemirror/language";
+ import { programmaticFold } from "./extensions/foldAnnotation.js";
+ import hljs from "highlight.js/lib/core";
+@@ -1439,31 +1439,14 @@ export class TextManager {
+ 
+   shiftLineMap(update) {
+     if (update.startState.doc.lines === update.state.doc.lines) return;
+-    let shiftStart = 0;
+-    let shiftAmount = 0;
+-    update.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+-      const startLine = update.startState.doc.lineAt(fromA).number;
+-      const endLine = update.startState.doc.lineAt(toA).number;
+-      const startLineB = update.state.doc.lineAt(fromB).number;
+-      const endLineB = update.state.doc.lineAt(toB).number;
+-
+-      shiftStart = endLine;
+-      if (startLine === endLine) {
+-        shiftAmount = endLineB - startLineB;
+-      } else {
+-        shiftAmount = -(endLine - startLine);
+-      }
+-    });
+-
+-    const newMap = new Map(this.lineMap);
+-    for (const [line, id] of this.lineMap.entries()) {
+-      if (line < shiftStart) continue;
+-      if (id === newMap.get(line)) {
+-        newMap.delete(line);
+-      }
+-      newMap.set(line + shiftAmount, id);
++    // Mutated in place: markdownMermaid keeps a reference to this map.
++    const entries = [...this.lineMap];
++    this.lineMap.clear();
++    for (const [line, id] of entries) {
++      if (line > update.startState.doc.lines) continue;
++      const pos = update.changes.mapPos(update.startState.doc.line(line).from, 1, MapMode.TrackAfter);
++      if (pos !== null) this.lineMap.set(update.state.doc.lineAt(pos).number, id);
+     }
+-    this.lineMap = newMap;
+   }
+ 
+   async copy() {

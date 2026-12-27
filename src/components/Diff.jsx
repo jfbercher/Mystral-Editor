@@ -50,10 +50,9 @@ const Diff = () => {
           .if(options.collaboration.value.enabled, (b) => {
             return b.useCollaboration({ collabClient: collab.value, editorView });
           })
-          .if(!options.collaboration.value.enabled, (b) => b.useDefaultHistory())
+          .if(!options.collaboration.value.enabled, (b) => b.useDefaultHistory().useLineMap(text))
           .addUpdateListener((update) => {
             if (!update.docChanged) return;
-            text.shiftLineMap(update);
             text.text.value = update.view.state.doc.toString();
           })
           .useExceptionSink(error)

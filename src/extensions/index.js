@@ -1,4 +1,13 @@
-import { lineNumbers, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, keymap } from "@codemirror/view";
+import {
+  lineNumbers,
+  highlightSpecialChars,
+  drawSelection,
+  dropCursor,
+  rectangularSelection,
+  crosshairCursor,
+  keymap,
+  ViewPlugin,
+} from "@codemirror/view";
 import { Compartment, EditorSelection, EditorState, Facet, Prec } from "@codemirror/state";
 import { EditorView } from "codemirror";
 import { yCollab } from "y-codemirror.next";
@@ -360,6 +369,18 @@ export class ExtensionBuilder {
 
   useLineNumbers() {
     this.base.unshift(lineNumbersCompartment.of(lineNumbers()));
+    return this;
+  }
+
+  /** Keeps text.lineMap in step with every document change, before the plugins added after this one read it. */
+  useLineMap(text) {
+    this.extensions.push(
+      ViewPlugin.define(() => ({
+        update(update) {
+          if (update.docChanged) text.shiftLineMap(update);
+        },
+      })),
+    );
     return this;
   }
 
