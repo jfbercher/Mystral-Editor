@@ -377,6 +377,28 @@ MYSTRAL_STATIC=1 myst build --pdf
 ```
 
 (Roles)=
+### Text sizes
+
+LaTeX's ten size commands exist here, under their own names, as **roles** for a run of text and as **directives** for whole blocks:
+
+```
+A line with {Large}`something bigger` in it, and {small}`an aside`.
+
+:::{footnotesize}
+A whole paragraph set smaller, with its lists and its tables.
+:::
+```
+
+The names are LaTeX's, in LaTeX's order: `tiny`, `scriptsize`, `footnotesize`, `small`, `normalsize`, `large`, `Large`, `LARGE`, `huge`, `Huge`. The capitals are part of the name — `Large` is not `large` — which works because a role name is matched without folding case, here as in mystmd.
+
+Sizes are relative and compound, as they do in LaTeX: a `{small}` inside a `:::{Large}` is small relative to what encloses it, so a slide, whose type size is its own, carries them along without anything being set twice.
+
+What a reader sees depends on where the document is going, and the name is what travels rather than a number. A LaTeX export writes `{\Large …}` inline and `\begingroup\small … \par\endgroup` around blocks, so the document class decides the size — a deck set in 11pt and an article in 10pt each get the `\small` they should. A site reads the class from `mystral-site.css`, which the editor installs beside its plugins, at LaTeX's ratios for 10pt so that the page reads like the preview. In Word the words arrive and the size does not: that writer drops a node it has no handler for *together with its children*, and it knows neither `span` nor `div` — the same trade `==highlight==` makes, and for the same reason.
+
+The ratios used in the preview and in the deck are `textSizes` in `config.json`, which may be changed name by name; see [customisation](customisation.md). They are what this editor shows, not a promise about every medium, which is what makes them safe to adjust.
+
+Both forms reach an export through `text-sizes.mjs`, installed with the other plugins. Without it mystmd would meet a role it does not know, say so, and the words would go with it — the trap the proof family and the exercises fell into before.
+
 ## Roles
 
 :::{table} Roles

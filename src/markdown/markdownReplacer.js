@@ -3,7 +3,8 @@ import { Directive, directivePlugin, Role, rolePlugin, rolesDefault } from "mark
 import { escapeRE } from "markdown-it/lib/common/utils";
 import { Cite } from "../markdown/bibliography";
 import { EvalRole } from "../markdown/markdownPyodide";
-import { IndexRole } from "./markdownIndex.js";
+import { IndexRole } from "./markdownIndex.js"
+import { textSizeRoles } from "./markdownTextSizes.js";
 
 /**
  * @typedef {{
@@ -243,6 +244,10 @@ const useCustomRoles = (transforms, cache) => (markdownIt) => {
       return roles;
     }, {});
   customRoles = { ...customRoles, ...{ cite: Cite, eval: EvalRole, sc: SmallCaps, u: Underline, del: Deleted, index: IndexRole } };
+  // The ten LaTeX size commands, `` {small}`…` `` to `` {Huge}`…` ``. Added
+  // last of the editor's own, and before the aliases below, so that a document
+  // or an integrator that defines a role of the same name still wins.
+  customRoles = { ...textSizeRoles, ...customRoles };
   // The proof family's own reference role, under both of mystmd's spellings.
   // It is an alias of {numref} there -- only the kind "ref" substitutes the
   // target's title, every other kind goes through the numbered template -- so

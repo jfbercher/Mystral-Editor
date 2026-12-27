@@ -141,3 +141,40 @@ span.highlight {
   padding: 0 0.12em;
   border-radius: 0.15em;
 }
+
+/* The LaTeX size commands, which `text-sizes.mjs` turns into a span or a div
+   of one of these classes when it is building a site. A file export gets a
+   LaTeX group instead, and the document class decides the size there -- the
+   ratios below are LaTeX's own at 10pt, so that a page reads like the
+   editor's preview. In em, so that they compound as LaTeX's do: a `small`
+   inside a `Large` is small relative to what holds it. */
+.myst-size-tiny {
+  font-size: 0.5em;
+}
+.myst-size-scriptsize {
+  font-size: 0.7em;
+}
+.myst-size-footnotesize {
+  font-size: 0.8em;
+}
+.myst-size-small {
+  font-size: 0.9em;
+}
+.myst-size-normalsize {
+  font-size: 1em;
+}
+.myst-size-large {
+  font-size: 1.2em;
+}
+.myst-size-Large {
+  font-size: 1.44em;
+}
+.myst-size-LARGE {
+  font-size: 1.73em;
+}
+.myst-size-huge {
+  font-size: 2.07em;
+}
+.myst-size-Huge {
+  font-size: 2.49em;
+}

@@ -41,6 +41,14 @@ const ROLES = [
   //{ name: "term", detail: "Glossary term" },
   { name: "index", detail: "Index term" },
   { name: "u", detail: "Underlined text" },
+  // LaTeX's size commands, smallest first rather than alphabetically: the
+  // order is what the names mean, and an alphabetical list would propose
+  // `Huge` between `footnotesize` and `huge`. The capitals matter -- `Large`
+  // is not `large` -- and the completion is where that is easiest to see.
+  ...["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"].map((name) => ({
+    name,
+    detail: `Text size — LaTeX's \\${name}`,
+  })),
 ];
 
 /**
@@ -270,6 +278,13 @@ const OPTION_PLACEHOLDERS = {
 /** Les options MyST se mettent juste après la ligne d'ouverture, une par ligne. */
 const optionLines = (opts, blankAfter = true) =>
   opts ? opts.map((o) => ":" + o + ": ${" + (OPTION_PLACEHOLDERS[o] ?? "") + "}\n").join("") + (blankAfter ? "\n" : "") : "";
+
+// The same ten names as directives, for whole blocks. Appended rather than
+// written into the list above so that the single table in markdownTextSizes.js
+// stays the place a size is added or removed.
+for (const name of ["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"]) {
+  DIRECTIVES.push({ name, group: "Text size" });
+}
 
 const directiveOptions = (fence, hasBrace) =>
   DIRECTIVES.map(({ name, arg, opts, group, noBody }) => {

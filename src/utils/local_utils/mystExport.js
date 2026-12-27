@@ -43,6 +43,7 @@ import floatListsSource from "../../../extras/myst-plugins/float-lists.mjs?raw";
 import quizSource from "../../../extras/myst-plugins/quiz.mjs?raw";
 import cardsGridsSource from "../../../extras/myst-plugins/cards-grids.mjs?raw";
 import marksSource from "../../../extras/myst-plugins/marks.mjs?raw";
+import textSizesSource from "../../../extras/myst-plugins/text-sizes.mjs?raw";
 import siteStyleSource from "../../../extras/myst-plugins/mystral-site.css?raw";
 
 /**
@@ -980,6 +981,7 @@ const PROJECT_PLUGINS = [
   ["quiz.mjs", quizSource],
   ["cards-grids.mjs", cardsGridsSource],
   ["marks.mjs", marksSource],
+  ["text-sizes.mjs", textSizesSource],
 ];
 
 /** The site's style sheet, kept in the same folder as the plugins. */

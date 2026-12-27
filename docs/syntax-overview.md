@@ -55,6 +55,7 @@ Typing `:::{` opens the completion on the directives the editor knows, `:` on an
 | `[^1]` | a footnote |
 | `$a^2$`, `$$ ... $$` | mathematics, rendered by KaTeX |
 | `% a line` | a MyST comment: not rendered at all |
+| `` {small}`…` ``, `:::{Large}` | LaTeX's ten size commands, inline and around blocks |
 
 Highlighting has no node in the MyST syntax tree, so what `==…==` becomes depends on where the build is going -- a span on a site, raw LaTeX in a file export, for which the editor adds `soul` to the preamble. `{del}` and `{u}` are the roles mystmd understands natively.
 

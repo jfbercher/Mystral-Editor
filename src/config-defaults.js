@@ -232,6 +232,30 @@ export const DEFAULT_CONFIG = {
   // figure, with a "% captionFontSize:" comment written above it.
   captionFontSize: "0.9em",
 
+  // The ten LaTeX size commands, which exist here as roles and as directives
+  // -- {small}`…` inline, :::{small} around blocks -- with the ratio each one
+  // means, relative to the text that holds it. The defaults are LaTeX's own at
+  // 10pt, and they compound as LaTeX's do: a `small` inside a `Large` is small
+  // relative to what encloses it.
+  //
+  // What is set here governs the preview and the deck, and only those. A LaTeX
+  // export writes the name rather than the number -- `{\Large …}` -- so the
+  // document class decides there, which is what one wants; a site reads the
+  // ratios from the stylesheet the editor installs beside its plugins. A name
+  // this table does not already know is ignored.
+  textSizes: {
+    tiny: 0.5,
+    scriptsize: 0.7,
+    footnotesize: 0.8,
+    small: 0.9,
+    normalsize: 1,
+    large: 1.2,
+    Large: 1.44,
+    LARGE: 1.73,
+    huge: 2.07,
+    Huge: 2.49,
+  },
+
   // The size of the buttons in the menu bar, as a multiplier of their normal
   // 40px. It applies to the buttons alone -- their padding, their label and
   // their icon -- and to nothing else in the interface, so a bar that is
