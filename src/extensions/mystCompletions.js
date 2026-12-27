@@ -184,8 +184,12 @@ const DIRECTIVE_OPTIONS = {
   literalinclude: ["lines", "language", "linenos", "start-at", "end-at"],
   admonition: ADMONITION_OPTIONS,
   dropdown: ["open", "icon"],
-  card: ["header", "footer", "link"],
-  "grid-item-card": ["header", "footer", "link", "columns"],
+  // `card` and `grid-item-card` are declared above, with the options the
+  // directive actually takes. A second, shorter pair stood here and silently
+  // won, this being one object literal: the card lost `url`, `class` and
+  // `label` from its completion, and `grid-item-card` gained a `columns` it
+  // does not accept -- it is `CardDirective` under another name, where
+  // `columns` belongs to `grid-item`.
   "tab-item": ["sync", "selected"],
   iframe: ["width", "align"],
   include: [
