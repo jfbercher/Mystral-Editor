@@ -221,9 +221,9 @@ One section for both, deliberately: the view, the fullscreen presentation and th
 
 | Key | Default | Meaning |
 |---|-------|---|
-| `slides.width` | `1280` | Nominal width of a slide, in pixels. |
-| `slides.height` | `720` | Nominal height. `1280×720` is 16:9; set `1024×768` for 4:3. |
-| `slides.fontSize` | `28` | Size of the text on a slide, in pixels **of the nominal slide** — so it means the same in a half-width panel and on the projector. Everything on a slide is sized in em, so this one value scales headings, lists, maths and code together. Roughly 15 lines of body text fit at 28, 11 at 36. |
+| `slides.width` | `1280` | Nominal width of a slide, in pixels. A CSS length is accepted too — `20cm`, `960pt` — and resolved to nominal pixels; a percentage or a viewport unit is refused, with a line in the console, since a nominal slide may not depend on the window it is read in. |
+| `slides.height` | `720` | Nominal height, read like `width`. `1280×720` is 16:9; set `1024×768` for 4:3. |
+| `slides.fontSize` | `28` | Size of the text on a slide, in pixels **of the nominal slide** (a CSS length such as `24pt` is accepted and converted, as it already was on a single slide) — so it means the same in a half-width panel and on the projector. Everything on a slide is sized in em, so this one value scales headings, lists, maths and code together. Roughly 15 lines of body text fit at 28, 11 at 36. |
 | `slides.padding` | `"48px 56px"` | The margin inside a slide, as a CSS padding shorthand. It is the space above the header and below the footer as much as around the body, since both sit inside it. |
 | `slides.header` | `""` | A line across the top of every slide, in three parts separated by `\|`: left, middle, right. Empty means none, and costs no space. |
 | `slides.footer` | `""` | The same, across the foot. |
@@ -235,7 +235,7 @@ One section for both, deliberately: the view, the fullscreen presentation and th
 | `slides.slideTop` | *unset* | Shifts the content of every slide vertically, in pixels; negative pulls it up, which is what tightens the air left above a title or a first list. It adds to the padding rather than replacing anything, so unset — or `0` — nothing moves, and it works whatever a slide starts with. A slide can override it with `% slideTop:`. |
 | `slides.captionFontSize` | *unset* | The caption size on a slide, same lengths as `captionFontSize` above. Empty leaves the document's own, which is the point of having two: a slide read from the back of a room often wants its captions smaller than a page does. |
 | `slides.verticalAlign` | `"top"` | Where the content sits in the box: `"top"` or `"center"`. |
-| `slides.cellFontSize` | `18` | Size of a code cell's text on a slide, same nominal pixels as `fontSize`. Separate because a cell's stylesheet is written in rem, which is rooted at the document rather than at the slide, so it cannot follow the prose on its own. |
+| `slides.cellFontSize` | `18` | Size of a code cell's text on a slide, same nominal pixels as `fontSize`, and the same lengths accepted. Separate because a cell's stylesheet is written in rem, which is rooted at the document rather than at the slide, so it cannot follow the prose on its own. |
 | `slides.cutAtHeading` | `0` | Also start a slide at every heading of this level or above — `2` cuts at `h1` and `h2`. `0` means only the explicit markers cut. |
 | `slides.marker` | `"both"` | Which spelling cuts a slide: `"both"`, `"plus"` (only `+++`) or `"dash"` (only `---`). Slide cuts only — `----` and `++++` are always fragments. |
 | `slides.tapZones` | `{who: "touch", how: "two"}` | The tap zones of a deck being shown, as two keys. `who`: `touch` (a finger or a pen), `all` (a mouse too), `none`. `how`: `two` -- left is *back*, the rest *forward* -- or `four`, which adds the top band, opening and closing the panorama, and the bottom right corner, which tapped twice leaves the talk. A deck may set either in its own `slides:` block and keeps the project's answer to the one it leaves out; `tapZones: all full` is read as a shorthand for both |

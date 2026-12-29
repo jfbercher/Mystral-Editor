@@ -347,7 +347,7 @@ export function stripMystComments(src) {
       // PDF without a word of warning, where an unknown role would draw one on
       // every build and be thrown away. The same reasoning `% shortcaption:`
       // was given. Outside the deck the span is inert, by a stylesheet rule.
-      const nudge = /^[ \t]*%[ \t]*slide-vspace[ \t]*:[ \t]*(-?\d+(?:\.\d+)?)(px|em|rem|%)?[ \t]*$/i.exec(line);
+      const nudge = /^[ \t]*%[ \t]*slide-vspace[ \t]*:[ \t]*(-?\d+(?:\.\d+)?)(px|pt|em|rem|%)?[ \t]*$/i.exec(line);
       // A div and not a span: CommonMark recognises a block of raw HTML only
       // from a closed list of tag names, and `span` is not on it. Written as a
       // span, the line came out as a paragraph holding inline HTML -- so a

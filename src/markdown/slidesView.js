@@ -131,6 +131,60 @@ function writeZoom(z) {
 }
 
 /**
+ * A CSS length in pixels of the nominal slide, or the fallback.
+ *
+ * A slide's own marker -- `% fontSize: 24pt` -- has always accepted a length,
+ * since it writes the value straight into a custom property. The deck's
+ * settings did not: they went through `Number()`, so `fontSize: 24pt` in the
+ * frontmatter was NaN and fell back to the default without a word, while
+ * `padding: 2em 3em` beside it was accepted. One name, one unit, two answers
+ * depending on where it was written.
+ *
+ * The value is resolved by the browser and brought back to pixels rather than
+ * passed on as written, because this number is arithmetic elsewhere: the deck
+ * scale divides by it, and a zoomed figure sizes its caption from it. A
+ * relative unit is resolved against 16px, the browser's own reference, and a
+ * percentage resolves against nothing and is refused.
+ *
+ * Results are kept, since this runs on every measure, and a value that cannot
+ * be read is reported once rather than on each pass.
+ */
+const lengthCache = new Map();
+function lengthPx(value, fallback, property, label) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0) return n;
+  const key = `${property}|${value}`;
+  if (lengthCache.has(key)) return lengthCache.get(key) ?? fallback;
+  // Refused before the browser is asked, because the browser would answer. A
+  // percentage resolves against the probe, not against anything the deck
+  // knows -- `50%` came back as 8px, half of a reference the author never
+  // wrote -- and a viewport unit resolves against the window, which would
+  // make the nominal slide depend on the screen it is read on. That is the
+  // one property this box has, and a setting may not take it away.
+  let px = /%|\b\d*\.?\d+v(w|h|min|max|i|b)\b/i.test(String(value)) ? NaN : 0;
+  const host = document.createElement("div");
+  host.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;font-size:16px;width:0;height:0";
+  const probe = document.createElement("div");
+  host.appendChild(probe);
+  try {
+    if (px === 0) {
+      document.body.appendChild(host);
+      probe.style[property] = String(value);
+      px = probe.style[property] ? parseFloat(getComputedStyle(probe)[property]) : NaN;
+    }
+  } catch {
+    /* refused below, like any value the browser will not read */
+  } finally {
+    host.remove();
+  }
+  const ok = Number.isFinite(px) && px > 0;
+  if (!ok) console.warn(`[slides] ${label}: ${JSON.stringify(value)} is not a length this setting can use; keeping ${fallback}px.`);
+  lengthCache.set(key, ok ? px : null);
+  return ok ? px : fallback;
+}
+
+/**
  * Nominal slide geometry.
  *
  * `settings` is what the document resolved -- its own `slides:` block over
@@ -157,13 +211,13 @@ function slideSize(settings) {
     cutAtHeading: Number(s.cutAtHeading) || 0,
     transition: s.transition ?? "slide",
     transitionMs: Number(s.transitionMs) || 450,
-    w: Number(s.width) || 1280,
-    h: Number(s.height) || 720,
+    w: lengthPx(s.width, 1280, "width", "slides.width"),
+    h: lengthPx(s.height, 720, "height", "slides.height"),
     // Nominal too, like the rest: the text is sized inside the 1280x720 box
     // and reduced with it, so the setting means the same thing in a half-width
     // panel and on the projector.
-    font: Number(s.fontSize) || 28,
-    codeFont: Number(s.cellFontSize) || 18,
+    font: lengthPx(s.fontSize, 28, "fontSize", "slides.fontSize"),
+    codeFont: lengthPx(s.cellFontSize, 18, "fontSize", "slides.cellFontSize"),
     align: s.verticalAlign === "center" ? "center" : "flex-start",
   };
 }

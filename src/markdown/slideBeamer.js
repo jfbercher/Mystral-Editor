@@ -36,7 +36,7 @@ const FRAGMENT = /^[ \t]*(-{4,}|\+{4,})[ \t]*$/;
 const COMMENT = /^[ \t]*%(.*)$/;
 const HEADING = /^[ \t]{0,3}(#{1,6})[ \t]+(.*?)[ \t]*$/;
 const FRONTMATTER = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/;
-const VSPACE_LINE = /^[ \t]*%[ \t]*slide-vspace[ \t]*:[ \t]*(-?[\d.]+)(px|pt|em|rem)?[ \t]*$/i;
+const VSPACE_LINE = /^[ \t]*%[ \t]*slide-vspace[ \t]*:[ \t]*(-?[\d.]+)(px|pt|em|rem|%)?[ \t]*$/i;
 /** A fenced block, whose content is nobody's markup. */
 const FENCE = /^[ \t]{0,3}(`{3,}|~{3,}|:{3,})/;
 
@@ -86,6 +86,13 @@ function toLatexLength(value, { factor, emPx }) {
   // conversion at all -- and a nudge written in em is the one that keeps
   // meaning the same thing once the type size changes.
   if (em) return `${Number(em[1])}em`;
+  // A percentage, carried as a share of the frame *width*. It reads oddly for
+  // a vertical nudge and it is what CSS does: a percentage margin, top side
+  // included, is resolved against the inline size of the containing block, so
+  // `-10%` on a 1280-wide slide is 128 pixels of lift. Written against the
+  // height it would have meant something else in the PDF than on screen.
+  const share = /^(-?[\d.]+)%$/.exec(raw);
+  if (share) return `${(Number(share[1]) / 100).toFixed(4)}\\textwidth`;
   const px = toPx(raw, emPx);
   if (px === null) return null;
   return `${(px * factor).toFixed(2)}pt`;

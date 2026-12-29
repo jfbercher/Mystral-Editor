@@ -107,7 +107,7 @@ slides:
 ---
 ```
 
-`fontSize`, `font-size` and `fontsize` are all accepted, as are `cutAtHeading` and `cut-at-heading`; a value that is not a positive number falls back to the setting rather than breaking the view.
+`fontSize`, `font-size` and `fontsize` are all accepted, as are `cutAtHeading` and `cut-at-heading`. The four sizes — `width`, `height`, `fontSize` and `cellFontSize` — take a plain number of nominal pixels or any absolute CSS length: `fontSize: 24pt` and `fontSize: 32` are the same slide, and `2em` is read against the browser's own 16 pixels. A percentage or a viewport unit is refused and the default kept, with a line in the console saying so: both would resolve against something the deck does not know, and a nominal slide that followed the window would stop meaning the same thing in the panel and in the room.
 
 ### What `width` and `height` are for  
 
@@ -252,7 +252,7 @@ A line of the form
 % slide-vspace: -60px
 ```
 
-inserts a block of no height carrying that margin: negative, it pulls what follows up; positive, it pushes it down. `px`, `em`, `rem` and `%` are accepted, and a bare number means pixels; anything else is left as the comment it was.
+inserts a block of no height carrying that margin: negative, it pulls what follows up; positive, it pushes it down. `px`, `pt`, `em`, `rem` and `%` are accepted, and a bare number means pixels; anything else is left as the comment it was. A percentage is a share of the slide's *width*, not its height — that is CSS's own rule for a margin, and the Beamer export carries it as a share of `\textwidth` so that the nudge means the same thing in the PDF.
 
 It is written as a comment, and not as a role or a directive, on purpose. mystmd ignores comments, so a deck adjusted this way still builds a site and a PDF without a word of warning, where an unknown role would draw one on every build and be thrown away before any plugin could see it. The same reasoning gave `% shortcaption:` its form. Outside the deck the line does nothing at all: it adjusts a slide, and only the slide view reads it.
 
