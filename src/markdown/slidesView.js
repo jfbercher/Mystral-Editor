@@ -483,6 +483,8 @@ export function attachSlideView(preview, getSettings = () => null) {
   let furnitureState = null;
   /** The slide last stamped as current, to tell a move from a redraw. */
   let shownIndex = -1;
+  /** And the element it was, to tell both of those from no change at all. */
+  let shownElement = null;
   let slide = 0;
   let fragment = 0;
 
@@ -715,16 +717,28 @@ export function attachSlideView(preview, getSettings = () => null) {
         // reveal triggers, which would replay the whole slide each time a
         // line is uncovered.
         if (el.dataset.slideCurrent !== "1") el.dataset.slideCurrent = "1";
-        // Moved to, or merely redrawn? Running a cell clears the {eval} cache
-        // and re-renders the document, so this slide is a new element holding
-        // the same slide: stamping it current replayed its entrance, a
-        // transition onto itself in front of an audience. The mark says which
-        // of the two this is, and the stylesheet skips the animation for the
-        // second. Tracked by index rather than by element, precisely because
-        // the element is what changes.
-        if (shownIndex === i) el.dataset.slideStill = "1";
-        else delete el.dataset.slideStill;
+        // Moved to, merely redrawn, or neither? Three cases, where there
+        // used to be two.
+        //
+        // A different index is a move, and the entrance plays. The same
+        // index on a *different* element is a redraw of the slide one is
+        // already on -- running a cell clears the {eval} cache and rebuilds
+        // the document -- and must not replay the entrance in front of an
+        // audience: that is what the mark is for, the stylesheet turning the
+        // animation off where it is set.
+        //
+        // The same index on the same element is neither: a pass that
+        // something else asked for. Stamping it there cut the transition in
+        // flight, since turning the animation off is exactly what the mark
+        // does -- and a visible figure in a cell was enough to bring that
+        // pass about, the mutation it causes waking the observer 150ms into
+        // a 450ms transition. A folded output never did, which is how it was
+        // reported. So nothing is written in that case and the attribute is
+        // left exactly as it is.
+        if (shownIndex !== i) delete el.dataset.slideStill;
+        else if (shownElement !== el) el.dataset.slideStill = "1";
         shownIndex = i;
+        shownElement = el;
         el.dataset.fragment = String(fragment);
         // The share of the deck already shown, as a bare number: CSS can read
         // `n` and `N` from the slide's attributes but cannot divide one by
@@ -1006,6 +1020,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     // Leaving the deck forgets where we were, so re-entering plays the
     // entrance of the slide one comes back to, as it should.
     shownIndex = -1;
+    shownElement = null;
     dismissPopup();
 
     /**
