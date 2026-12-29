@@ -25,6 +25,7 @@
 
 import { config } from "../config.js";
 import { createLaser } from "./slideLaser.js";
+import { createFigureZoom, zoomableFrom } from "./slideFigureZoom.js";
 import { hidePreviewPopup } from "../utils/previewPopup.js";
 import { flushDeferredCellSources } from "./pyodideRunner.js";
 
@@ -508,6 +509,11 @@ export function attachSlideView(preview, getSettings = () => null) {
   // The laser: a pointer with a fading trail, for pointing at and circling
   // things during a projection. Off until `l` asks for it; see slideLaser.js.
   const laser = createLaser(preview, getSettings);
+
+  // A figure, full screen, while the deck is being shown: see
+  // slideFigureZoom.js. It answers for itself once it is open -- its own
+  // click and its own keys -- so nothing below has to know about it.
+  const figureZoom = createFigureZoom(preview);
 
   const badge = document.createElement("div");
   badge.className = "slide-zoom-badge";
@@ -1242,6 +1248,29 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   document.addEventListener("keydown", onKey);
   document.addEventListener("fullscreenchange", onFullscreen);
+  /**
+   * A click on a figure, taken before anything else sees it.
+   *
+   * In the capture phase for one reason: a cell's output area listens for
+   * clicks on its own images, and a bubbling listener here would run after
+   * it. On a document's figure we take the click; on a cell's we let it
+   * through, so that its own viewer -- wheel to zoom, drag to pan -- opens
+   * as it always has.
+   *
+   * It costs nothing when the deck is not being shown, and nothing on a
+   * click that lands anywhere else: `zoomableFrom` answers null, and the
+   * ordinary click handler below gets the event as before.
+   */
+  const onFigureClick = (ev) => {
+    if (!presenting || figureZoom.isOpen()) return;
+    const node = zoomableFrom(ev.target);
+    if (!node || node.closest(".code-cell-host, .pyodide-wrapper")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    figureZoom.open(node);
+  };
+
+  preview.addEventListener("click", onFigureClick, true);
   preview.addEventListener("click", onClick);
   preview.addEventListener("mouseover", onHover);
 
@@ -1291,7 +1320,9 @@ export function attachSlideView(preview, getSettings = () => null) {
     clearTimeout(settle);
     clearTimeout(badgeTimer);
     preview.removeEventListener("wheel", onWheel);
+    preview.removeEventListener("click", onFigureClick, true);
     preview.removeEventListener("click", onClick);
+    figureZoom.destroy();
     document.removeEventListener("keydown", onKey);
     preview.removeEventListener("mouseover", onHover);
     preview.classList.remove("panorama");

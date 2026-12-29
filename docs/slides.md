@@ -347,6 +347,18 @@ The width is in screen pixels and the fade in milliseconds — screen pixels rat
 
 `laserGlow` is the halo around the dot, as a multiple of the dot's own radius: 2.2 is the soft glow a bright laser leaves on a wall, 1.6 the default, and 0 a bare dot with no halo at all. It is a setting of its own because the halo used to be tied to `laserWidth`, which meant a smaller halo could only be had by thinning the stroke as well.
 
+### Enlarging a figure
+
+A projected figure is as small as the room is large, and the moment it matters is the moment somebody asks about it. While the deck is being shown, **a click on a figure puts it on the whole screen**, with its caption, and the next click -- or any key at all -- puts it back. No modifier: a click on an image did nothing in a projection, so nothing was taken from anything, and a tap works the same way on a touch screen.
+
+What is behind it is the deck's own background, not a dark scrim: a line drawing with no background of its own, or a plot whose axes are black, reads on the slide and would disappear on black. The caption keeps the size it has in the deck -- the slide is laid out at its nominal width and drawn scaled, so what the room sees is the slide's type size multiplied by that scale, and the enlarged figure is told that product. Only the size of the picture changes.
+
+The figure shown is a copy, and the original never moves: taking the node out of its slide would lay the whole chunk out again, cells, editors and outputs included, for the length of a question. What that costs is a still picture where a cell's output would have gone on updating.
+
+Any key closes it and does nothing else — one press to put the figure away, the next to move the deck on. The laser stays usable over an enlarged figure, which is the reason it is drawn above it.
+
+A figure drawn by a code cell keeps the viewer it already had, with the wheel to zoom and a drag to move: a plot is something one goes *into*, where a document's figure is composed and wants to be seen whole. The two are now both painted where they should be — that viewer used to open in the page's body, which during a real fullscreen projection is painted nowhere at all.
+
 ### Finding a slide: the panorama
 
 A question from the room is rarely about the slide one is on. `o` lays the whole deck out as a grid of thumbnails — *o* for overview — and the arrows move a cursor through it: left and right by one slide, up and down by one row, `Home` and `End` to the ends. The mouse moves the same cursor, so pointing and typing never disagree.
