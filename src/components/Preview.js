@@ -999,6 +999,21 @@ const SlideStyles = css`
     pointer-events: none;
   }
 
+  /* A quotation's rule, stopped where its text stops.
+     Same cause as the two rules below, read from the other end: a slide is a
+     flex column, so every top-level block is a flex item, and a flex item
+     establishes a block formatting context. The last paragraph's bottom
+     margin, which in the ordinary preview collapses out through the
+     quotation's bottom edge, therefore stays inside it -- and the green rule
+     ran a blank line past the words. Measured in Chromium at a 28px slide:
+     39px of quotation in the preview, 67px on a slide, the 28px difference
+     being exactly the paragraph's 1em.
+     Only the quotation, because it is the one box here that draws an edge and
+     carries no padding of its own to hide the surplus. */
+  & blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
   /* A cut list, given back the spacing of the single list it was written as.
      The selectors match whether or not the marker is displayed, so projecting
      changes nothing in the layout. */
