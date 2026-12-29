@@ -624,10 +624,28 @@ export function attachSlideView(preview, getSettings = () => null) {
     furnitureState = { furniture, sections, duration: slideDuration };
     startClock(furniture);
     const clock = clockValues(startedAt, slideDuration);
-    all.forEach((el, i) => {
-      el.dataset.slideIndex = String(i + 1);
-      el.dataset.slideTotal = String(all.length);
-      furnish(el, i + 1, all.length, furniture, sections[i], clock);
+    /**
+     * What a slide's own box says about it: whether it overflows, and how far
+     * its footer has been carried out of the frame.
+     *
+     * Nothing is read from a slide that is not laid out, and that guard is
+     * the whole of a bug worth recording. While a deck is being presented
+     * every slide but the current one is `display: none`, where `offsetTop`,
+     * `offsetHeight` and `clientHeight` are all zero -- and the computed
+     * padding is not. The formula below then reads as `0 + 0 - (0 - padding)`
+     * and reports the padding as an overflow: measured in Chromium at a
+     * 22-pixel bottom padding, a pull of exactly 22 pixels, about a line of
+     * slide text. The slide shown next carried it and drew its footer over
+     * its own last line, until the clock's next tick mutated the furniture,
+     * woke the observer and brought a pass in which that slide was visible.
+     * Which is exactly how it was reported: right on arriving in the deck,
+     * wrong while navigating with the arrows, and right again a second later.
+     *
+     * A hidden slide therefore keeps what it measured when it was last
+     * laid out, which is still true of it: being hidden changed no geometry.
+     */
+    const gauge = (el) => {
+      if (!el.clientHeight) return;
       // scrollHeight against clientHeight on the box itself: the box has a
       // fixed height and hides what spills, so the difference is exactly what
       // the audience would not see. Two pixels of tolerance, because a border
@@ -664,6 +682,13 @@ export function attachSlideView(preview, getSettings = () => null) {
         const past = footer.offsetTop + footer.offsetHeight - (el.clientHeight - padBottom);
         el.style.setProperty("--slide-footer-pull", past > 1 ? `${Math.round(past)}px` : "0px");
       }
+    };
+
+    all.forEach((el, i) => {
+      el.dataset.slideIndex = String(i + 1);
+      el.dataset.slideTotal = String(all.length);
+      furnish(el, i + 1, all.length, furniture, sections[i], clock);
+      gauge(el);
     });
 
     if (centred) preview.classList.remove("measuring-slides");
@@ -708,6 +733,13 @@ export function attachSlideView(preview, getSettings = () => null) {
         delete el.dataset.fragment;
       }
     });
+
+    // The slide just brought forward was hidden while the pass above
+    // measured, since it is this very pass that shows it. Now that it is
+    // laid out it is asked again -- one forced reflow per change of slide,
+    // against a footer that would otherwise sit a line too high until
+    // something else happened to trigger a pass.
+    if (presenting && all[slide]) gauge(all[slide]);
   };
 
   /**
