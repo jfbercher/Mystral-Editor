@@ -54,6 +54,7 @@ While the deck is being presented. The arrows and the space bar navigate everywh
 | `l` | The laser pointer: a red dot, and a fading stroke while `Shift` or the button is held |
 | `r` | Reset the talk timer that `{elapsed}` and `{remaining}` read |
 | `Escape`, `q` | Leave the slides |
+| click on a figure | Enlarge it to the whole screen, caption included; any key or the next click closes it |
 :::
 
 :::{table} In the panorama

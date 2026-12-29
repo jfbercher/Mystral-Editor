@@ -1709,22 +1709,82 @@ function setStatus(statusText, message, type = "info") {
 }
 
 /**
+ * The first background actually painted above an element.
+ *
+ * Walked rather than assumed, and across the shadow boundary, because the
+ * answer differs by three things at once: the editor's theme, the deck's own
+ * `background:` setting, and whether this is a projection at all. A node with
+ * nothing of its own is transparent, which is not a colour one can put behind
+ * a figure, so the walk goes on until something opaque is found.
+ */
+function backdropFor(el) {
+  let node = el instanceof Element ? el : null;
+  while (node) {
+    const bg = getComputedStyle(node).backgroundColor;
+    if (bg && bg !== "transparent" && !/^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(bg)) return bg;
+    node = node.parentElement ?? node.getRootNode?.()?.host ?? null;
+  }
+  return "#ffffff";
+}
+
+/** How much of the window an opened figure takes, at its own proportions. */
+const FILL = 0.9;
+
+/**
+ * How to take down the viewer that is open, if one is.
+ *
+ * Kept here because the element alone was not enough to find it. A second
+ * figure opened over a first used to remove the first's element and nothing
+ * else: its key listener, registered on the document in the capture phase,
+ * outlived it -- and capture runs in order of registration, so that listener
+ * took every Escape, closed an element that was already gone and stopped the
+ * key before the viewer actually on screen could see it. The figure then
+ * refused to close at all. Found by a test that opened three in a row.
+ */
+let dismissFigureViewer = null;
+
+/** Light or dark, to know what to write on it. Rec. 709, near enough here. */
+function isDark(colour) {
+  const [r, g, b] = (String(colour).match(/[\d.]+/g) ?? [255, 255, 255]).map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 140;
+}
+
+/**
  * Full-screen viewer for a figure: wheel to zoom, drag to pan, Escape to leave.
  *
  * Styled inline and appended to the body on purpose. The preview lives in a
  * shadow root whose sheets do not reach the document, and an overlay placed
  * inside the cell would be clipped by it; carrying its own styles, this one
  * depends on no sheet at all and nothing can cut it off.
+ *
+ * `mount` is the one exception, and it exists for the projection. A
+ * fullscreen element is painted in the browser's top layer and everything
+ * outside it is not rendered at all, whatever its `z-index`: a viewer in the
+ * body therefore opened where nothing is drawn while a deck was being shown.
+ * Given the pane instead, it is inside the element that holds the screen.
  */
-function openFigureViewer(src, alt = "") {
+function openFigureViewer(src, alt = "", { mount = null, origin = null } = {}) {
   if (typeof document === "undefined") return;
+  const host = mount ?? document.body;
+  // Its listeners with it, which removing the element never did.
+  dismissFigureViewer?.();
+  // The background the figure already sits on rather than a dark scrim. A
+  // plot drawn in black lines reads where it was and disappears on black, and
+  // a viewer that is dark while everything around it is light reads as a
+  // different application for a moment. The same decision the deck's own
+  // figure zoom makes; see slideFigureZoom.js.
+  const backdrop = backdropFor(origin ?? mount ?? document.body);
+  const ink = isDark(backdrop) ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.55)";
+  // A stray element from a build before the line above existed, or from a
+  // viewer whose host was taken out of the document under it.
+  host.querySelector?.("#myst-figure-viewer")?.remove();
   document.getElementById("myst-figure-viewer")?.remove();
 
   const overlay = document.createElement("div");
   overlay.id = "myst-figure-viewer";
   overlay.style.cssText = [
     "position:fixed", "inset:0", "z-index:100000",
-    "background:rgba(0,0,0,.82)", "display:flex",
+    `background:${backdrop}`, "display:flex",
     "align-items:center", "justify-content:center",
     "overflow:hidden", "cursor:grab", "touch-action:none",
   ].join(";");
@@ -1733,20 +1793,53 @@ function openFigureViewer(src, alt = "") {
   img.src = src;
   img.alt = alt;
   img.draggable = false;
+
+  /**
+   * Open at the size of the screen, not at the size the figure happens to be.
+   *
+   * `max-width` and `max-height` cap a size without ever producing one: a
+   * plot drawn 400 pixels wide opened 400 pixels wide, which is smaller than
+   * the same plot on a projected slide -- a viewer one reaches for to see
+   * something larger. So the room is measured and the picture is given it,
+   * at its own proportions. That becomes its layout size, which means the
+   * wheel still zooms from there and a double-click comes back to it.
+   *
+   * An SVG without an intrinsic size has no `naturalWidth` to scale from; it
+   * is given the width and left to its own `viewBox` for the rest, the cap
+   * below holding the height.
+   */
+  const fillScreen = () => {
+    const availW = window.innerWidth * FILL;
+    const availH = window.innerHeight * FILL;
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (!nw || !nh) {
+      img.style.width = `${Math.round(availW)}px`;
+      img.style.height = "auto";
+      return;
+    }
+    const k = Math.min(availW / nw, availH / nh);
+    if (!Number.isFinite(k) || k <= 0) return;
+    img.style.width = `${Math.round(nw * k)}px`;
+    img.style.height = `${Math.round(nh * k)}px`;
+  };
   img.style.cssText = [
     "max-width:92vw", "max-height:92vh", "user-select:none",
     "transform-origin:0 0", "will-change:transform",
-    // A figure saved as SVG has no intrinsic background: on the dark overlay it
-    // would be black lines on black.
-    "background:#fff", "box-shadow:0 8px 40px rgba(0,0,0,.5)",
+    // A figure saved as SVG has no background of its own, and would be black
+    // lines on whatever is behind it; the shadow is what sets the picture
+    // apart now that the backdrop is the one the figure already sat on.
+    "background:#fff", "box-shadow:0 2px 24px rgba(0,0,0,.28)",
   ].join(";");
   overlay.appendChild(img);
+  if (img.complete) fillScreen();
+  else img.addEventListener("load", fillScreen, { once: true });
 
   const hint = document.createElement("div");
   hint.textContent = "Wheel to zoom \u2014 drag to move \u2014 double-click to reset \u2014 Esc to close";
   hint.style.cssText = [
     "position:absolute", "bottom:14px", "left:0", "right:0", "text-align:center",
-    "color:rgba(255,255,255,.75)", "font:13px system-ui,sans-serif", "pointer-events:none",
+    `color:${ink}`, "font:13px system-ui,sans-serif", "pointer-events:none",
   ].join(";");
   overlay.appendChild(hint);
 
@@ -1756,7 +1849,9 @@ function openFigureViewer(src, alt = "") {
   const close = () => {
     document.removeEventListener("keydown", onKey, true);
     overlay.remove();
+    if (dismissFigureViewer === close) dismissFigureViewer = null;
   };
+  dismissFigureViewer = close;
   // The viewer is the topmost thing on screen, so the key is *its* key -- and
   // it has to take it in the capture phase to have it at all.
   //
@@ -1767,8 +1862,16 @@ function openFigureViewer(src, alt = "") {
   // after the fact stops nothing that has already run. Capture runs on the
   // way down, before every bubbling listener whatever the order of
   // registration, which is what makes topmost mean topmost.
+  //
+  // Escape is the key one is told; `q` is the one a hand used to quitting
+  // things reaches for, and the arrows are what a lecturer presses next --
+  // with `PageUp`/`PageDown`, which is what a presenter remote sends. All of
+  // them close the figure and do nothing else: one press to put it away, the
+  // next to move the deck on. The same rule the deck's own figure zoom
+  // follows, so the two behave alike wherever one meets them.
+  const CLOSES = new Set(["Escape", "q", "Q", " ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown"]);
   const onKey = (e) => {
-    if (e.key !== "Escape") return;
+    if (!CLOSES.has(e.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     close();
@@ -1813,7 +1916,7 @@ function openFigureViewer(src, alt = "") {
 
   overlay.addEventListener("dblclick", () => { scale = 1; x = 0; y = 0; apply(); });
 
-  document.body.appendChild(overlay);
+  host.appendChild(overlay);
 }
 
 /** The opening Python writes before the frames of a traceback. */
@@ -2602,7 +2705,10 @@ export function initCodeCell(el, code, { packages = [], linenos = false, hash, o
   // raw HTML, which no per-image listener would ever reach.
   outputArea.addEventListener("click", (ev) => {
     const img = ev.target instanceof Element ? ev.target.closest(".pyodide-figure") : null;
-    if (img) openFigureViewer(img.getAttribute("src"), img.getAttribute("alt") ?? "");
+    // In the pane while a deck is being projected, in the body otherwise:
+    // see `openFigureViewer`. The class is the deck's own, so the question
+    // asked here is exactly "is this figure on a slide being shown".
+    if (img) openFigureViewer(img.getAttribute("src"), img.getAttribute("alt") ?? "", { mount: img.closest(".presenting"), origin: img });
   });
 
   const widgetOutputArea = document.createElement("div");
