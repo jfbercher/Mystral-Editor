@@ -2181,7 +2181,13 @@ html, body {
   background: var(--panel-bg, #ffffff);
   color: var(--char-col, #000000);
 }
-#myst-css-namespace .myst-preview {
+/* Not while presenting. This selector carries an id, so it outranks every
+   rule the deck writes with classes -- and the panorama, which asks for
+   overflow: auto to scroll a long deck, was overruled here: the thumbnails
+   spilled out of a fixed pane, which does not lengthen the page either, and
+   nothing scrolled at all. A document's preview still needs the rule, so it
+   is the presenting pane that steps out of its way. */
+#myst-css-namespace .myst-preview:not(.presenting) {
   height: auto;
   max-height: none;
   overflow: visible;
@@ -2893,7 +2899,8 @@ const SLIDES_EXPORT_JS = `
   popupBody.style.cssText =
     "height:auto;max-height:none;width:auto;max-width:none;overflow:visible;" +
     "border:0;box-shadow:none;padding:0;border-radius:0;" +
-    "--slide-w:auto;--slide-h:auto;--slide-scale:1;--slide-padding:0;--slide-pad-top:0;--slide-top:0;--slide-font:inherit";
+    "--slide-w:auto;--slide-h:auto;--slide-scale:1;--slide-padding:0;--slide-pad-top:0;--slide-pad-right:0;" +
+    "--slide-pad-bottom:0;--slide-pad-left:0;--slide-top:0;--slide-font:inherit";
   popup.appendChild(popupBody);
   document.body.appendChild(popup);
 
