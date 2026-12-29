@@ -313,7 +313,7 @@ They apply while presenting — the stacked editing view scrolls, so there is no
 | `→` `↓` `Space` `Enter` | next |
 | `←` `↑` `Backspace` | previous |
 | `Home`, `End` | first slide, last slide fully revealed |
-| click on the slide | next |
+| click on the slide | next -- or **back**, with a finger, in the left three tenths of the screen; see below |
 | `o` | the panorama — the whole deck at once |
 | `l` | the laser pointer |
 | `Escape`, `q` | leave |
@@ -321,6 +321,19 @@ They apply while presenting — the stacked editing view scrolls, so there is no
 Each step reveals the next fragment if the slide has one left, and otherwise moves on. Going back to a slide shows it as you left it — fully revealed — rather than making you uncover it again.
 
 A click advances, except on something that was clearly aimed at: a cell's buttons or editor, a link, a figure to open.
+
+**With a finger, the left of the screen goes back.** A tablet has no keys, so a tap that advanced and nothing that returned left a slide passed too soon out of reach. The left three tenths therefore mean *back* and the rest *forward*; the share is `BACK_SHARE` in `markdown/slidesView.js`, and three tenths rather than a half because a hand reaching for the middle of a screen in a dark room means "on". It applies to a finger or a pen and not to a mouse, which has a keyboard beside it and forty years of "a click advances": `slides.tapZones.who` says `touch` by default, `all` to give the mouse the same zones, `none` to restore what there was. A deck may set it for itself in its `slides:` block, and a deck that answers one of the two questions keeps the project's answer to the other.
+
+**How many zones is a separate question from who gets them**, so there are two keys rather than one word trying to say both:
+
+```yaml
+slides:
+  tapZones:
+    who: touch     # touch | all | none
+    how: four      # two | four
+```
+
+`how: four` gives the two zones a tablet used on its own still lacks. The **top band** of the screen opens the panorama -- and the same band closes it, back where one came from, so the gesture undoes itself; nothing but a title lives up there. The **bottom right corner**, tapped **twice** within the second, leaves the talk: a corner because nobody taps there to say something, and twice because ending a lecture by accident is expensive. A single tap in that corner does nothing at all, neither quitting nor turning the page. Two zones remain the default, since two are what one can learn without being told; the shares each zone takes are `BACK_SHARE`, `TOP_SHARE`, `CORNER_W` and `CORNER_H` in `markdown/slidesView.js`. A one-word shorthand is still read -- `tapZones: all full` -- and replaces both answers at once.
 
 ### Pointing, and circling
 

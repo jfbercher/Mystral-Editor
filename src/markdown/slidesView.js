@@ -32,6 +32,56 @@ import { flushDeferredCellSources } from "./pyodideRunner.js";
 const SETTLE_MS = 150;
 
 /**
+ * The share of the width that means "back".
+ *
+ * Three tenths rather than a half. A half reads well written down -- left is
+ * back, right is forward -- and badly in a dark room, where a hand reaches
+ * for the middle of the screen and means "on". The readers people already
+ * use (and every slide app that has zones at all) give back the narrower
+ * band for the same reason: going on is what one does twenty times a lecture
+ * and going back is what one does twice.
+ */
+export const BACK_SHARE = 0.3;
+
+/**
+ * The two further zones, offered under `slides.tapZones: full`.
+ *
+ * The top band opens the panorama, and the same band closes it: a gesture
+ * one can undo with the gesture that made it is a gesture one dares use in
+ * front of a room. Nothing but a title lives up there.
+ *
+ * Leaving the talk is the opposite case -- costly, and exactly what a tablet
+ * put down carelessly would do -- so it is the bottom *right corner*, where
+ * nobody taps to say something, and it takes two taps. A corner rather than
+ * the middle of the foot for the same reason: the middle is where a hand
+ * rests.
+ */
+export const TOP_SHARE = 0.15;
+export const CORNER_W = 0.2;
+export const CORNER_H = 0.15;
+
+/** How long the first tap of a double tap stays armed. */
+const DOUBLE_TAP_MS = 600;
+
+/**
+ * What a tap at this point means, inside the pane's own rectangle. Pure, and
+ * exported for that: the zones are the one part of this worth measuring on
+ * its own.
+ *
+ * @returns {"prev"|"next"|"overview"|"quit"}
+ */
+export function tapZoneAt(x, y, { left = 0, top = 0, width = 0, height = 0 }, { full = false } = {}) {
+  if (!(width > 0) || !(height > 0)) return "next";
+  const px = (x - left) / width;
+  const py = (y - top) / height;
+  // The corner first: it lies inside the "forward" half, and the narrower
+  // claim is the one that has to be read first.
+  if (full && px > 1 - CORNER_W && py > 1 - CORNER_H) return "quit";
+  if (full && py < TOP_SHARE) return "overview";
+  return px < BACK_SHARE ? "prev" : "next";
+}
+
+/**
  * How large the slides are drawn in the pane, as a multiple of the size that
  * just fits.
  *
@@ -1206,6 +1256,32 @@ export function attachSlideView(preview, getSettings = () => null) {
     if (presenting && !previewIsFullscreen()) stopPresenting();
   };
 
+  /**
+   * What the last press came from, for the click that follows it.
+   *
+   * A `click` event is a PointerEvent in a modern engine and carries
+   * `pointerType`, but not everywhere and not always for a synthesised
+   * click, so the press is remembered rather than the click interrogated.
+   * Capture, so that a press swallowed by a cell is still seen.
+   */
+  let lastPointerType = "mouse";
+  const onPointerDown = (ev) => {
+    lastPointerType = ev.pointerType || "mouse";
+  };
+
+  /** When the corner was last tapped, for the second tap that ends the talk. */
+  let quitArmedAt = 0;
+
+  const zonesOf = () => getSettings()?.tapZones ?? "touch";
+
+  /** Whether this pointer gets the zones at all. */
+  const zonesApply = () => {
+    const zones = zonesOf();
+    if (zones === "none") return false;
+    if (zones === "all") return true;
+    return lastPointerType === "touch" || lastPointerType === "pen";
+  };
+
   const onClick = (ev) => {
     if (!presenting) return;
     // While the laser is on the button draws, so a circle drawn around a term
@@ -1222,6 +1298,14 @@ export function attachSlideView(preview, getSettings = () => null) {
       if (idx >= 0) {
         ev.preventDefault();
         leavePanorama(idx);
+        return;
+      }
+      // The band that opened it closes it, and on the same terms as Escape:
+      // back where one came from. Without this the panorama is a room with
+      // no door for a hand -- `o` is not on a tablet.
+      if (zonesApply() && getSettings()?.tapFull === true && tapZoneAt(ev.clientX, ev.clientY, preview.getBoundingClientRect(), { full: true }) === "overview") {
+        ev.preventDefault();
+        leavePanorama(null);
       }
       return;
     }
@@ -1237,7 +1321,32 @@ export function attachSlideView(preview, getSettings = () => null) {
     // own root, since a cell's output lives in a shadow tree.
     const selection = t instanceof Element ? (t.getRootNode().getSelection?.() ?? window.getSelection?.()) : window.getSelection?.();
     if (selection && !selection.isCollapsed) return;
-    go(1);
+
+    // Left to go back, the rest to go on -- for a finger, which has no keys,
+    // and for a mouse only if the deck asks (`slides.tapZones`). A tablet is
+    // the reason this exists: a tap advanced and nothing went back, so a
+    // slide passed too soon could not be recovered without a keyboard.
+    if (!zonesApply()) return void go(1);
+
+    ev.preventDefault();
+    const zone = tapZoneAt(ev.clientX, ev.clientY, preview.getBoundingClientRect(), { full: getSettings()?.tapFull === true });
+
+    if (zone === "quit") {
+      // Two taps, and the first one deliberately does nothing at all: a
+      // single tap in that corner must neither end the talk nor turn the
+      // page, or the corner would be worse than no corner.
+      const now = Date.now();
+      if (now - quitArmedAt < DOUBLE_TAP_MS) {
+        quitArmedAt = 0;
+        stopPresenting();
+      } else {
+        quitArmedAt = now;
+      }
+      return;
+    }
+    quitArmedAt = 0;
+    if (zone === "overview") return void enterPanorama();
+    go(zone === "prev" ? -1 : 1);
   };
 
   const present = document.createElement("button");
@@ -1285,6 +1394,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     figureZoom.open(node);
   };
 
+  preview.addEventListener("pointerdown", onPointerDown, true);
   preview.addEventListener("click", onFigureClick, true);
   preview.addEventListener("click", onClick);
   preview.addEventListener("mouseover", onHover);
@@ -1335,6 +1445,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     clearTimeout(settle);
     clearTimeout(badgeTimer);
     preview.removeEventListener("wheel", onWheel);
+    preview.removeEventListener("pointerdown", onPointerDown, true);
     preview.removeEventListener("click", onFigureClick, true);
     preview.removeEventListener("click", onClick);
     figureZoom.destroy();

@@ -33,6 +33,7 @@ import { addHighlightPreamble } from "./texHighlight.js";
 import { writePyodideOutputs, refreshPyodideOutputs } from "./pyodideExport.js";
 import { slidesToBeamerSource, beamerFromTex, beamerStandalone, beamerPreamble } from "../../markdown/slideBeamer.js";
 import { thematicBreaksIn, resolveSlideSettings } from "../../markdown/slideCut.js";
+import { BACK_SHARE, CORNER_W, CORNER_H } from "../../markdown/slidesView.js";
 // The two mystmd plugins, embedded in the bundle as text rather than shipped
 // as files: `?raw` means they travel with the application, always of the same
 // version as the editor that writes them, and there is no resource path to
@@ -3003,9 +3004,44 @@ const SLIDES_EXPORT_JS = `
     flash = setTimeout(function () { target.removeAttribute("data-slide-flash"); }, 1600);
   });
 
+  // The tap zones, as the editor has them -- the left of the screen goes
+  // back -- because a deck is read on a tablet far more often as a file than
+  // in the editor, and there a tap advanced and nothing returned.
+  //
+  // The geometry is written again here rather than shared, as the whole of
+  // this navigation is: the reference is tapZoneAt in markdown/slidesView.js,
+  // and the shares below are injected from the constants beside it, so the
+  // numbers cannot drift even though the lines do.
+  //
+  // Two of the four zones mean nothing in a file and are said so plainly:
+  // there is no panorama to open, so the top band is ordinary ground, and
+  // leaving is leaving fullscreen, which is what the corner does.
+  var BACK_SHARE = ${BACK_SHARE};
+  var CORNER_W = ${CORNER_W};
+  var CORNER_H = ${CORNER_H};
+  var tapWho = pane.dataset.tapWho || "touch";
+  var tapFour = pane.dataset.tapHow === "four";
+  var lastPointer = "mouse";
+  var cornerAt = 0;
+  pane.addEventListener("pointerdown", function (ev) { lastPointer = ev.pointerType || "mouse"; }, true);
+
   pane.addEventListener("click", function (ev) {
     if (ev.target.closest && ev.target.closest("a, img")) return;
-    go(1);
+    var zoned = tapWho === "all" || (tapWho !== "none" && (lastPointer === "touch" || lastPointer === "pen"));
+    if (!zoned) { go(1); return; }
+    var box = pane.getBoundingClientRect();
+    if (!(box.width > 0) || !(box.height > 0)) { go(1); return; }
+    var px = (ev.clientX - box.left) / box.width;
+    var py = (ev.clientY - box.top) / box.height;
+    if (tapFour && px > 1 - CORNER_W && py > 1 - CORNER_H) {
+      // Twice, as in the editor, and the first tap does nothing at all.
+      var now = Date.now();
+      if (now - cornerAt < 600) { cornerAt = 0; if (document.fullscreenElement) document.exitFullscreen(); }
+      else cornerAt = now;
+      return;
+    }
+    cornerAt = 0;
+    go(px < BACK_SHARE ? -1 : 1);
   });
 
   window.addEventListener("resize", fit);
@@ -3294,6 +3330,15 @@ export async function exportSlides(tab) {
   // window. The class is the editor's own, so the collected stylesheet
   // already says what it means.
   clone.classList.add("presenting");
+
+  // The deck's tap zones travel with it, as two attributes the exported
+  // script reads. Written here rather than built into that script because
+  // they are the document's answer, not the exporter's: a deck that says
+  // `tapZones: {who: all}` means it wherever it is shown, and the file is
+  // shown on a tablet more often than the editor ever is.
+  const deck = resolveSlideSettings(effectiveFrontmatter(editorText(tab)), config.slides);
+  clone.dataset.tapWho = deck.tapZones ?? "touch";
+  clone.dataset.tapHow = deck.tapFull ? "four" : "two";
 
   // The exported file prints as a deck from any browser: the same page rules
   // as the editor's own printing, with nothing to hide around them. The page

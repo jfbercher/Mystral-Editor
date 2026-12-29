@@ -395,6 +395,26 @@ export const DEFAULT_CONFIG = {
     // captionFontSize; a slide read from the back of a room often wants its
     // captions smaller than a page does.
     captionFontSize: "",
+    // The tap zones of a deck being shown. Two independent questions, so two
+    // keys rather than one word trying to say both:
+    //
+    //   who: "touch" (a finger or a pen, the default and the reason this
+    //        exists -- on a tablet a tap advanced and nothing went back),
+    //        "all" (a mouse too, for a lecturer who would rather click back
+    //        than reach for the arrow), or "none".
+    //   how: "two" (left is back, the rest forward -- what one can learn
+    //        without being told) or "four", which adds the two a tablet used
+    //        on its own still lacks: the top band of the screen opens the
+    //        panorama and closes it again, and the bottom right corner,
+    //        tapped twice within the second, leaves the talk. A corner
+    //        because nobody taps there to say something, and twice because
+    //        ending a lecture by accident is expensive.
+    //
+    // A deck may say so for itself with `tapZones:` in its `slides:` block,
+    // as either of these two or as the one-word shorthand ("all full").
+    // The shares of the screen each zone takes are BACK_SHARE, TOP_SHARE,
+    // CORNER_W and CORNER_H in markdown/slidesView.js.
+    tapZones: { who: "touch", how: "two" },
     // A line across the top of every slide, and one across the foot, each in
     // three parts separated by `|`: left, middle, right. An empty part takes
     // no room, so `Course | | {n}` puts the title at one end and the number

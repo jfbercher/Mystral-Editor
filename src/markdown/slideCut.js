@@ -139,6 +139,79 @@ const PLUS_MARKER = "\\+{3}(?!\\+)[^\\n]*";
 /** The spellings that cut, for a given `slides.marker`. */
 export const MARKERS = ["both", "plus", "dash"];
 
+/**
+ * Who gets the tap zones, and how many of them. Two questions, so two keys.
+ *
+ *     slides:
+ *       tapZones:
+ *         who: touch      # touch | all | none
+ *         how: four       # two | four
+ *
+ * *Who*: `touch` is the default and the point of the feature -- a finger has
+ * no keys, and on a tablet there is nothing else to navigate with. A mouse
+ * has a keyboard beside it and forty years of "a click advances", so taking
+ * the left of the screen away from it would surprise more than it helps, but
+ * `all` is there for a lecturer who projects from a laptop and would rather
+ * click back than reach for the arrow. `none` restores what there was.
+ *
+ * *How*: `two` by default -- left is back, the rest is forward -- since two
+ * are what one can learn without being told. `four` adds the two a tablet
+ * used on its own still lacks: the top band opens the panorama and closes it
+ * again, and the bottom right corner, tapped twice, leaves the talk.
+ *
+ * The two were one word to begin with, which could not say "a mouse *and*
+ * the four zones": a single name for two independent answers never can. The
+ * one-word form is still read -- `tapZones: all full` -- as the shorthand it
+ * is, and a bare `false` still means none.
+ */
+export const TAP_WHO = ["touch", "all", "none"];
+export const TAP_HOW = ["two", "four"];
+
+const TAP_NONE = ["none", "off", "no", "false"];
+const TAP_ALL = ["all", "any", "mouse", "pointer", "pointers"];
+const TAP_FOUR = ["four", "full", "corners"];
+
+/**
+ * Reads that setting, in either shape, into the two answers the view needs.
+ *
+ * @returns {{ tapZones: "touch"|"all"|"none", tapFull: boolean }}
+ */
+export function parseTapZones(value, fallback) {
+  const written = value === undefined || value === null || value === "" ? fallback : value;
+  if (written === false) return { tapZones: "none", tapFull: false };
+  if (written === true) return { tapZones: "touch", tapFull: false };
+
+  if (written && typeof written === "object") {
+    // Key by key, so a deck that answers one question keeps the project's
+    // answer to the other: `who: all` alone does not quietly take a deck
+    // back to two zones because the four were set in `config.json`. A
+    // one-word form is a complete statement and replaces both.
+    const inherited = written === fallback ? { tapZones: "touch", tapFull: false } : parseTapZones(fallback, undefined);
+    const who = written.who ?? written.pointer ?? written.pointers;
+    const how = written.how ?? written.zones ?? written.count;
+    const w = String(who ?? "").toLowerCase();
+    const h = String(how ?? "").toLowerCase();
+    const silent = who === undefined || who === null || w === "";
+    const nobody = silent ? inherited.tapZones === "none" : who === false || TAP_NONE.includes(w);
+    const zones = silent ? inherited.tapZones : nobody ? "none" : TAP_ALL.includes(w) ? "all" : "touch";
+    const full = how === undefined || how === null || h === "" ? inherited.tapFull : how === true || TAP_FOUR.includes(h);
+    // Nobody gets them, so how many there are is not a question: said plainly
+    // here rather than left for every reader of the answer to remember.
+    return { tapZones: zones, tapFull: zones === "none" ? false : full };
+  }
+
+  const words = String(written ?? "touch")
+    .toLowerCase()
+    .split(/[\s,+]+/)
+    .filter(Boolean);
+  if (!words.length) return { tapZones: "touch", tapFull: false };
+  if (words.some((w) => TAP_NONE.includes(w))) return { tapZones: "none", tapFull: false };
+  return {
+    tapZones: words.some((w) => TAP_ALL.includes(w)) ? "all" : "touch",
+    tapFull: words.some((w) => TAP_FOUR.includes(w)),
+  };
+}
+
 function markerPattern(marker) {
   if (marker === "plus") return `(?:${PLUS_MARKER})`;
   if (marker === "dash") return `(?:${DASH_MARKER})`;
@@ -435,6 +508,7 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
     progressColor: text(fm.progressColor, fm.progresscolor, fm["progress-color"], defaults.progressColor),
     cutAtHeading: Number.isFinite(cutLevel) ? Math.max(0, Math.min(6, Math.trunc(cutLevel))) : 0,
     marker: MARKERS.includes(String(fm.marker ?? defaults.marker ?? "")) ? String(fm.marker ?? defaults.marker) : "both",
+    ...parseTapZones(fm.tapZones ?? fm.tapzones ?? fm["tap-zones"], defaults.tapZones),
     ...(() => {
       const t = parseTransition(fm.transition ?? defaults.transition);
       return { transition: t.name, transitionMs: t.ms };
