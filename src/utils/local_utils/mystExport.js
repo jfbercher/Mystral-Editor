@@ -2817,7 +2817,14 @@ const SLIDES_EXPORT_JS = `
   function frags(el) { return el.querySelectorAll(":scope > hr.fragment-break").length; }
 
   function fit() {
-    pane.style.setProperty("--slide-scale", String(Math.min(window.innerWidth / W, window.innerHeight / H)));
+    // What is visible, not what is laid out: on a tablet the browser's bar is
+    // drawn over the window, so innerHeight counts a strip one cannot see and
+    // the foot of the slide hides behind the bar. Not while pinched, though,
+    // or the slide would shrink away from the fingers enlarging it.
+    var vv = window.visualViewport;
+    var vw = vv && vv.scale <= 1.01 ? Math.min(window.innerWidth, vv.width) : window.innerWidth;
+    var vh = vv && vv.scale <= 1.01 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+    pane.style.setProperty("--slide-scale", String(Math.min(vw / W, vh / H)));
   }
 
   function show() {
@@ -3120,6 +3127,12 @@ const SLIDES_EXPORT_JS = `
   });
 
   window.addEventListener("resize", fit);
+  // The toolbar sliding in and out moves the visible window without resizing
+  // the one the page is laid out in, so resize alone never hears it.
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
   pane.dataset.slideDir = "next";
   var start = parseInt((location.hash || "").slice(1), 10);
   if (start >= 1 && start <= slides.length) i = start - 1;

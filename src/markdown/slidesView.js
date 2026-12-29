@@ -736,7 +736,18 @@ export function attachSlideView(preview, getSettings = () => null) {
       // the editing formula with a different number in it.
       const box = getComputedStyle(preview);
       const innerH = preview.clientHeight - parseFloat(box.paddingTop || 0) - parseFloat(box.paddingBottom || 0);
-      preview.style.setProperty("--slide-scale", String(Math.max(0.05, Math.min(inner / w, innerH / h))));
+      // The window the browser reports and the window one can see are not the
+      // same on a tablet: the toolbar is drawn over the layout viewport, so a
+      // pane fixed to its edges is taller than the glass and the bottom of
+      // the slide sits behind the bar until something else triggers a
+      // measure. visualViewport is what is actually visible.
+      //
+      // Only while it is not pinched. A pinch shrinks the visual viewport on
+      // purpose, and following it would shrink the slide to match -- the
+      // slide would run away from the fingers trying to enlarge it.
+      const vv = window.visualViewport;
+      const seen = vv && vv.scale <= 1.01 ? { w: Math.min(inner, vv.width), h: Math.min(innerH, vv.height) } : { w: inner, h: innerH };
+      preview.style.setProperty("--slide-scale", String(Math.max(0.05, Math.min(seen.w / w, seen.h / h))));
     } else {
       // Editing: fit the width, then the viewer's zoom on top. Above 1 the
       // slide is wider than the pane and the pane scrolls, which is the point.
@@ -1497,6 +1508,11 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   const resizeObserver = new ResizeObserver(schedule);
   resizeObserver.observe(preview);
+  // A toolbar sliding away changes what is visible without changing the pane,
+  // so the observer above never hears about it.
+  const viewport = window.visualViewport;
+  viewport?.addEventListener("resize", schedule);
+  viewport?.addEventListener("scroll", schedule);
 
   // The pane is emptied and rebuilt on a full re-render, taking the button
   // with it; it is put back rather than assumed to be there.
@@ -1543,6 +1559,8 @@ export function attachSlideView(preview, getSettings = () => null) {
     badge.remove();
     present.remove();
     resizeObserver.disconnect();
+    viewport?.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("scroll", schedule);
     mutationObserver.disconnect();
     preview.removeEventListener("load", settled, true);
     for (const el of slides()) {
