@@ -33,7 +33,7 @@ import { addHighlightPreamble } from "./texHighlight.js";
 import { writePyodideOutputs, refreshPyodideOutputs } from "./pyodideExport.js";
 import { slidesToBeamerSource, beamerFromTex, beamerStandalone, beamerPreamble } from "../../markdown/slideBeamer.js";
 import { thematicBreaksIn, resolveSlideSettings } from "../../markdown/slideCut.js";
-import { BACK_SHARE, CORNER_W, CORNER_H } from "../../markdown/slidesView.js";
+import { BACK_SHARE, TOP_SHARE, CORNER_W, CORNER_H, PANO_GAP, PANO_MAX_COLS, PANO_MIN_SCALE, PANO_MAX_SCALE } from "../../markdown/slidesView.js";
 // The two mystmd plugins, embedded in the bundle as text rather than shipped
 // as files: `?raw` means they travel with the application, always of the same
 // version as the editor that writes them, and there is no resource path to
@@ -2845,6 +2845,8 @@ const SLIDES_EXPORT_JS = `
     else if (k === "Home") { ev.preventDefault(); i = 0; f = 0; show(); }
     else if (k === "End") { ev.preventDefault(); i = slides.length - 1; f = frags(slides[i]); show(); }
     else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+    else if (k === "o" || k === "O") { ev.preventDefault(); setPano(!pano); }
+    else if (k === "Escape" && pano) { ev.preventDefault(); setPano(false); }
   });
 
   // The hover preview the editor shows, rebuilt from the file itself.
@@ -3004,6 +3006,46 @@ const SLIDES_EXPORT_JS = `
     flash = setTimeout(function () { target.removeAttribute("data-slide-flash"); }, 1600);
   });
 
+  // The panorama: the whole deck at once, to find a slide by sight.
+  //
+  // The stylesheet is already in this file -- it is the editor's own, and it
+  // says what .panorama means -- so what was missing is the arithmetic that
+  // chooses how many columns and at what scale. It is the editor's, with its
+  // numbers injected rather than written again: see layoutPanorama in
+  // markdown/slidesView.js, whose loop this is.
+  var PANO_GAP = ${PANO_GAP};
+  var PANO_MAX_COLS = ${PANO_MAX_COLS};
+  var PANO_MIN_SCALE = ${PANO_MIN_SCALE};
+  var PANO_MAX_SCALE = ${PANO_MAX_SCALE};
+  var pano = false;
+
+  function panoLayout() {
+    var n = slides.length;
+    var availW = Math.max(240, pane.clientWidth - 2 * PANO_GAP);
+    var availH = Math.max(240, pane.clientHeight - 2 * PANO_GAP);
+    var byWidth = function (c) { return (availW - PANO_GAP * (c - 1)) / (c * W); };
+    var cols = 1;
+    var scale = 0;
+    for (var c = 1; c <= Math.min(PANO_MAX_COLS, Math.max(1, n)); c++) {
+      var rows = Math.ceil(n / c);
+      var sc = Math.min(PANO_MAX_SCALE, byWidth(c), (availH - PANO_GAP * (rows - 1)) / (rows * H));
+      if (sc >= scale) { scale = sc; cols = c; }
+    }
+    if (scale < PANO_MIN_SCALE) { cols = Math.min(PANO_MAX_COLS, Math.max(1, n)); scale = byWidth(cols); }
+    scale = Math.max(0.08, Math.min(PANO_MAX_SCALE, scale));
+    pane.style.setProperty("--pano-cols", String(cols));
+    pane.style.setProperty("--pano-scale", String(scale));
+    pane.style.setProperty("--pano-gap", PANO_GAP + "px");
+  }
+
+  function setPano(on, pick) {
+    pano = !!on;
+    pane.classList.toggle("panorama", pano);
+    if (pano) { panoLayout(); return; }
+    if (typeof pick === "number" && pick >= 0) { pane.dataset.slideDir = pick >= i ? "next" : "prev"; i = pick; f = frags(slides[i]); }
+    show();
+  }
+
   // The tap zones, as the editor has them -- the left of the screen goes
   // back -- because a deck is read on a tablet far more often as a file than
   // in the editor, and there a tap advanced and nothing returned.
@@ -3017,6 +3059,7 @@ const SLIDES_EXPORT_JS = `
   // there is no panorama to open, so the top band is ordinary ground, and
   // leaving is leaving fullscreen, which is what the corner does.
   var BACK_SHARE = ${BACK_SHARE};
+  var TOP_SHARE = ${TOP_SHARE};
   var CORNER_W = ${CORNER_W};
   var CORNER_H = ${CORNER_H};
   var tapWho = pane.dataset.tapWho || "touch";
@@ -3028,19 +3071,39 @@ const SLIDES_EXPORT_JS = `
   pane.addEventListener("click", function (ev) {
     if (ev.target.closest && ev.target.closest("a, img")) return;
     var zoned = tapWho === "all" || (tapWho !== "none" && (lastPointer === "touch" || lastPointer === "pen"));
-    if (!zoned) { go(1); return; }
     var box = pane.getBoundingClientRect();
-    if (!(box.width > 0) || !(box.height > 0)) { go(1); return; }
-    var px = (ev.clientX - box.left) / box.width;
-    var py = (ev.clientY - box.top) / box.height;
+    var px = box.width > 0 ? (ev.clientX - box.left) / box.width : 0;
+    var py = box.height > 0 ? (ev.clientY - box.top) / box.height : 0;
+
+    // In the panorama every click is a choice: a thumbnail is the slide to
+    // go to, and the band that opened the view closes it where one was.
+    if (pano) {
+      var chunk = ev.target.closest && ev.target.closest("html-chunk");
+      var idx = chunk ? slides.indexOf(chunk) : -1;
+      if (idx >= 0) { setPano(false, idx); return; }
+      if (zoned && tapFour && py < TOP_SHARE) setPano(false);
+      return;
+    }
+
+    if (!zoned || !(box.width > 0) || !(box.height > 0)) { go(1); return; }
+
     if (tapFour && px > 1 - CORNER_W && py > 1 - CORNER_H) {
       // Twice, as in the editor, and the first tap does nothing at all.
+      // Here it toggles fullscreen rather than ending anything: a file has
+      // no talk to leave, and entering fullscreen is what a tablet cannot
+      // ask for otherwise, having no keyboard at all.
       var now = Date.now();
-      if (now - cornerAt < 600) { cornerAt = 0; if (document.fullscreenElement) document.exitFullscreen(); }
-      else cornerAt = now;
+      if (now - cornerAt < 600) {
+        cornerAt = 0;
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+      } else {
+        cornerAt = now;
+      }
       return;
     }
     cornerAt = 0;
+    if (tapFour && py < TOP_SHARE) { setPano(true); return; }
     go(px < BACK_SHARE ? -1 : 1);
   });
 

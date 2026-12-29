@@ -1098,19 +1098,30 @@ const SlideStyles = css`
     box-sizing: border-box;
     width: var(--slide-w, 1280px);
     height: var(--slide-h, 720px);
-    padding: var(--slide-padding, 48px 56px);
-    /* slideTop, the air at the top of a slide, added to the padding the deck
-       asks for rather than taken off a margin: a slide does not always start
-       with a heading, and a title, a list and a figure do not share a top
-       margin to override. The padding is also what the overflow test reads,
-       so a slide pulled up reports what it really is.
+    /* Four longhands rather than one shorthand, deliberately. This rule used
+       to read the padding from a shorthand and then override its top side to
+       add slideTop. That combination cannot be serialized: a shorthand whose
+       value is a var() holds no readable value until the variable resolves,
+       and once a longhand overrides one of its sides the four sides no longer
+       come from one declaration, so the browser writes them out separately
+       and the pending ones come out empty. The HTML export rebuilds its
+       stylesheet by reading every rule back out of the CSSOM, so the exported
+       deck shipped padding-right, -bottom and -left with no value at all and
+       slides touched three edges of the screen. The deck now publishes the
+       four sides as four custom properties, read from the one probe that
+       validates the author's value.
 
-       --slide-pad-top is the top of that same shorthand, written beside it by
-       whoever writes the shorthand, since CSS cannot take one side out of it.
-       The first attempt put a spacer on the chunk's ::before, which was
-       wrong twice over: the overflow band already owns ::before and the slide
-       number owns ::after, and the band came out with no height at all. */
+       slideTop, the air at the top of a slide, is added to the top side
+       rather than taken off a margin: a slide does not always start with a
+       heading, and a title, a list and a figure do not share a top margin to
+       override. The padding is also what the overflow test reads, so a slide
+       pulled up reports what it really is. An earlier attempt put a spacer on
+       the chunk's ::before, which was wrong twice over: the overflow band
+       already owns ::before and the slide number owns ::after. */
     padding-top: calc(var(--slide-pad-top, 48px) + var(--slide-top, 0px));
+    padding-right: var(--slide-pad-right, 56px);
+    padding-bottom: var(--slide-pad-bottom, 48px);
+    padding-left: var(--slide-pad-left, 56px);
     overflow: hidden;
     /* Headings, lists, maths and code are all sized in em, so this one
        declaration sets the scale of the whole slide. 16px is a document; a

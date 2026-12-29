@@ -41,6 +41,17 @@ const SETTLE_MS = 150;
  * band for the same reason: going on is what one does twenty times a lecture
  * and going back is what one does twice.
  */
+/* The panorama's geometry. At module scope, and exported, because the deck
+   exported as a standalone file lays the same grid out with the same numbers;
+   see SLIDES_EXPORT_JS in utils/local_utils/mystExport.js. */
+export const PANO_GAP = 16;
+/** Four at most: past that a thumbnail is too small to recognise. */
+export const PANO_MAX_COLS = 4;
+/** Below this, a thumbnail is not worth the absence of scrolling. */
+export const PANO_MIN_SCALE = 0.18;
+/** And above this it is no longer a thumbnail but a slide on its own. */
+export const PANO_MAX_SCALE = 0.45;
+
 export const BACK_SHARE = 0.3;
 
 /**
@@ -200,15 +211,30 @@ function cssValue(property, value) {
   return probe.style[property] ?? "";
 }
 
-/** The top side of a CSS padding shorthand, as the browser reads it. */
-function cssPaddingTop(padding) {
+/**
+ * The four sides of a CSS padding shorthand, as the browser reads them.
+ *
+ * The deck publishes the sides one by one rather than the shorthand it was
+ * given. A shorthand written with `var()` is stored as a "pending
+ * substitution": its longhands exist with no readable value until the
+ * variable is resolved. On its own it still serializes back as the shorthand
+ * it came from -- but let a longhand in the same rule override one of its
+ * sides, as `padding-top` did to add slideTop, and the four sides no longer
+ * come from one declaration. The browser then writes them out one by one,
+ * and the three pending ones come out empty: the HTML export, which rebuilds
+ * its stylesheet from `rule.cssText`, carried `padding-right: ;` into the
+ * file and the exported deck had no margins on three sides. Four longhands
+ * fed by four custom properties have nothing left to lose.
+ */
+function cssPaddingSides(padding) {
   const probe = document.createElement("div");
   try {
     probe.style.padding = String(padding ?? "");
   } catch {
-    return "";
+    return null;
   }
-  return probe.style.paddingTop ?? "";
+  const side = (name) => probe.style[name] || "";
+  return { top: side("paddingTop"), right: side("paddingRight"), bottom: side("paddingBottom"), left: side("paddingLeft") };
 }
 
 /** A footer template with its placeholders filled. */
@@ -550,13 +576,7 @@ export function attachSlideView(preview, getSettings = () => null) {
   let cursor = 0;
   let panoCols = 1;
   let panoCell = { w: 0, h: 0 };
-  const PANO_GAP = 16;
-  /** Four at most: past that a thumbnail is too small to recognise. */
-  const PANO_MAX_COLS = 4;
-  /** Below this, a thumbnail is not worth the absence of scrolling. */
-  const PANO_MIN_SCALE = 0.18;
-  /** And above this it is no longer a thumbnail but a slide on its own. */
-  const PANO_MAX_SCALE = 0.45;
+
 
   // The laser: a pointer with a fading trail, for pointing at and circling
   // things during a projection. Off until `l` asks for it; see slideLaser.js.
@@ -626,16 +646,20 @@ export function attachSlideView(preview, getSettings = () => null) {
     else preview.style.removeProperty("--slide-bg");
 
     const pad = cssValue("padding", padding);
-    if (pad) {
+    const sides = pad ? cssPaddingSides(pad) : null;
+    if (pad && sides) {
+      // The shorthand stays published for custom stylesheets that read it,
+      // but the slide itself is laid out from the four sides below: they are
+      // read back from the same probe that validated the shorthand, so the
+      // five values cannot disagree about what "2em 3em" or "0" means.
       preview.style.setProperty("--slide-padding", pad);
-      // The top of that shorthand, on its own, because slideTop is added to
-      // it and CSS cannot take one side out of a shorthand. Read back from
-      // the same probe that validated the value, so the two cannot disagree
-      // about what "2em 3em" or "0" means.
-      preview.style.setProperty("--slide-pad-top", cssPaddingTop(pad) || "48px");
+      preview.style.setProperty("--slide-pad-top", sides.top || "48px");
+      preview.style.setProperty("--slide-pad-right", sides.right || "56px");
+      preview.style.setProperty("--slide-pad-bottom", sides.bottom || "48px");
+      preview.style.setProperty("--slide-pad-left", sides.left || "56px");
     } else {
-      preview.style.removeProperty("--slide-padding");
-      preview.style.removeProperty("--slide-pad-top");
+      for (const name of ["--slide-padding", "--slide-pad-top", "--slide-pad-right", "--slide-pad-bottom", "--slide-pad-left"])
+        preview.style.removeProperty(name);
     }
     if (slideTop !== null) preview.style.setProperty("--slide-top", `${slideTop}px`);
     else preview.style.removeProperty("--slide-top");
@@ -1303,7 +1327,8 @@ export function attachSlideView(preview, getSettings = () => null) {
       // The band that opened it closes it, and on the same terms as Escape:
       // back where one came from. Without this the panorama is a room with
       // no door for a hand -- `o` is not on a tablet.
-      if (zonesApply() && getSettings()?.tapFull === true && tapZoneAt(ev.clientX, ev.clientY, preview.getBoundingClientRect(), { full: true }) === "overview") {
+      const band = () => tapZoneAt(ev.clientX, ev.clientY, preview.getBoundingClientRect(), { full: true }) === "overview";
+      if (zonesApply() && getSettings()?.tapFull === true && band()) {
         ev.preventDefault();
         leavePanorama(null);
       }
