@@ -378,6 +378,15 @@ export const DEFAULT_CONFIG = {
     // the width of the pane: 28 looks the same in a half-width panel and on
     // the projector. Roughly 15 lines of body text fit at 28, 11 at 36.
     fontSize: 28,
+    // Ink: what a pen writes on a projected slide. The colour and the width
+    // are read in pixels of the nominal slide, like everything else here, so
+    // a line keeps its weight relative to the text at any size of screen.
+    //
+    // `pen: false` gives the pen back to navigation, for a deck shown with a
+    // stylus and never written on: the annotation mode, `a`, then lets the
+    // mouse or a finger draw instead. Nothing is saved yet -- strokes live on
+    // the slides of this session.
+    ink: { color: "#e03131", width: 4, pen: true },
     // The margin inside a slide, as a CSS padding shorthand: one value for
     // all four sides, two for vertical and horizontal, four for top, right,
     // bottom, left. "32px 56px" keeps the sides and gives back a third of the

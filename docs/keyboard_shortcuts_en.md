@@ -52,6 +52,9 @@ While the deck is being presented. The arrows and the space bar navigate everywh
 | `Home` / `End` | First / last slide |
 | `o` | The panorama: every slide as a thumbnail |
 | `l` | The laser pointer: a red dot, and a fading stroke while `Shift` or the button is held |
+| `a` | Annotation mode, so that the mouse or a finger writes too. A pen writes without it |
+| `z` | Take back the last stroke written on this slide |
+| `e` | Wipe this slide's ink, and only this slide's |
 | `r` | Reset the talk timer that `{elapsed}` and `{remaining}` read |
 | `Escape`, `q` | Leave the slides |
 | click on a figure | Enlarge it to the whole screen, caption included; any key or the next click closes it |

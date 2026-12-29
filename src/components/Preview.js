@@ -1096,6 +1096,14 @@ const SlideStyles = css`
     /* Each slide numbers its own reveals, from one. */
     counter-reset: slide-fragment;
     box-sizing: border-box;
+    /* Never squeezed. In projection the pane is a flex row, and a flex item
+       gives up its width before it overflows -- so on any window narrower
+       than the slide, 1280 nominal pixels became the window's own width, the
+       text reflowed, and the deck shown was not the deck rehearsed. The
+       overflow test measured that squeezed box too, and reported slides as
+       too full when they were not. A slide has one width; the scale is what
+       makes it fit, and the only thing allowed to. */
+    flex: none;
     /* iOS inflates the text of a block wider than the window, so that it can
        be read without zooming. A slide is exactly that block -- 1280 nominal
        pixels inside a tablet window, scaled down to fit -- and the inflation

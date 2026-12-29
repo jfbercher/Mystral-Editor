@@ -26,6 +26,7 @@
 import { config } from "../config.js";
 import { createLaser } from "./slideLaser.js";
 import { createFigureZoom, zoomableFrom } from "./slideFigureZoom.js";
+import { createSlideInk } from "./slideInk.js";
 import { hidePreviewPopup } from "../utils/previewPopup.js";
 import { flushDeferredCellSources } from "./pyodideRunner.js";
 
@@ -635,6 +636,9 @@ export function attachSlideView(preview, getSettings = () => null) {
   // The laser: a pointer with a fading trail, for pointing at and circling
   // things during a projection. Off until `l` asks for it; see slideLaser.js.
   const laser = createLaser(preview, getSettings);
+  // Ink: the laser's permanent brother. It asks the laser whether it is on,
+  // since a hand holding a pen over a slide means one thing at a time.
+  const ink = createSlideInk(preview, getSettings, { blocked: () => laser.isOn() });
 
   // A figure, full screen, while the deck is being shown: see
   // slideFigureZoom.js. It answers for itself once it is open -- its own
@@ -1155,6 +1159,11 @@ export function attachSlideView(preview, getSettings = () => null) {
     if (panorama) leavePanorama(null);
     // The laser belongs to the projection, not to the editor.
     laser.off();
+    // The annotation mode too -- a click in the editor is a click. The strokes
+    // themselves stay on their slides, so stepping out of the talk and back in
+    // does not cost what was written.
+    ink.off();
+    delete preview.dataset.slideInk;
     presenting = false;
     // Leaving the deck forgets where we were, so re-entering plays the
     // entrance of the slide one comes back to, as it should.
@@ -1327,6 +1336,26 @@ export function attachSlideView(preview, getSettings = () => null) {
       // `l` for laser, under the same guard and for the same reason.
       ev.preventDefault();
       laser.toggle();
+      if (laser.isOn()) ink.off();
+    } else if (ev.key === "a" || ev.key === "A") {
+      // `a` for annotate. A pen writes without asking for it; this is what
+      // lets a mouse or a finger write too, on a machine with no pen and for
+      // the speaker who would rather draw with a thumb than point with one.
+      ev.preventDefault();
+      if (ink.toggle()) laser.off();
+      preview.dataset.slideInk = ink.isOn() ? "1" : "";
+      if (!ink.isOn()) delete preview.dataset.slideInk;
+    } else if (ev.key === "z" || ev.key === "Z") {
+      // The last stroke of this slide, taken back. Held down, it unwinds the
+      // slide one stroke at a time, which is what a hand expects of undo.
+      ev.preventDefault();
+      ink.undo(slides()[slide] ?? null);
+    } else if (ev.key === "e" || ev.key === "E") {
+      // The slide wiped, when a diagram has been talked through and the next
+      // point starts on a clean one. Only this slide: `e` in the middle of a
+      // talk must never be able to cost the whole deck.
+      ev.preventDefault();
+      ink.clearSlide(slides()[slide] ?? null);
     } else if (ev.key === "q" || ev.key === "Q") {
       // `q` for quit, beside Escape rather than instead of it: Escape is the
       // key the interface announces, and `q` is the one a hand that has quit a
@@ -1378,6 +1407,10 @@ export function attachSlideView(preview, getSettings = () => null) {
     // which is where a speaker's hand already is. Before the panorama, which
     // the laser is never up in: `l` turns it off on the way there.
     if (laser.isOn()) return;
+    // A pen that has just written also produces a click, which would turn the
+    // page under the line it drew. A click carries no pointer type, so the
+    // stroke that just ended answers for it.
+    if (ink.justDrew()) return;
     // In the panorama every click is a choice, including one that lands on a
     // cell's button or a link: a thumbnail is a picture of a slide, not a
     // slide one can work in.
@@ -1554,6 +1587,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     clearInterval(clockTimer);
     clockTimer = 0;
     laser.destroy();
+    ink.destroy();
     if (previewIsFullscreen()) document.exitFullscreen?.().catch(() => {});
     preview.classList.remove("presenting");
     badge.remove();

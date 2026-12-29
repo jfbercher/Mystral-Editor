@@ -316,6 +316,7 @@ They apply while presenting — the stacked editing view scrolls, so there is no
 | click on the slide | next -- or **back**, with a finger, in the left three tenths of the screen; see below |
 | `o` | the panorama — the whole deck at once |
 | `l` | the laser pointer |
+| `a`, `z`, `e` | write with the mouse or a finger, take back the last stroke, wipe the slide |
 | `Escape`, `q` | leave |
 
 Each step reveals the next fragment if the slide has one left, and otherwise moves on. Going back to a slide shows it as you left it — fully revealed — rather than making you uncover it again.
@@ -361,6 +362,16 @@ slides:
 The width is in screen pixels and the fade in milliseconds — screen pixels rather than slide units because what the laser draws is a gesture made on the projector, not a part of the slide.
 
 `laserGlow` is the halo around the dot, as a multiple of the dot's own radius: 2.2 is the soft glow a bright laser leaves on a wall, 1.6 the default, and 0 a bare dot with no halo at all. It is a setting of its own because the halo used to be tied to `laserWidth`, which meant a smaller halo could only be had by thinning the stroke as well.
+
+### Writing on a slide
+
+A pen writes. Nothing has to be turned on for that: `pointerType` tells a stylus from a finger, so on a tablet **the finger navigates and the Pencil writes**, and the palm resting on the screen is a touch like any other, which is palm rejection for free. The stroke is red and a little thicker than the prose; `slides.ink` sets the colour and the width, both in pixels of the nominal slide, so a line keeps its weight relative to the text at any size of screen.
+
+`a` turns on the annotation mode, which lets the mouse and the finger write too — for a machine with no pen, and for the speaker who would rather draw with a thumb than point with one. `z` takes back the last stroke of the slide, held down it unwinds them one at a time, and `e` wipes this slide, only ever this one: a key pressed in the middle of a talk must not be able to cost the whole deck. The laser and the ink never run together: one hand over a slide means one thing at a time, and turning on either puts the other away.
+
+A stroke is stored in the coordinates of the nominal slide rather than of the screen, which is what makes it survive a tablet being turned, a different projector, and the deck being scaled to any window — the line stays where it was drawn, on the word it was drawn under. That is also what will let it be written to a file and printed later.
+
+**Nothing is saved yet.** The strokes live on the slides of this session: leaving the projection and coming back keeps them, editing the document does not, and closing the editor loses them. A companion file beside the document, the slide identity it needs, and an annotated PDF are the next steps.
 
 ### Enlarging a figure
 
