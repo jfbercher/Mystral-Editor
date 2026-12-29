@@ -2172,6 +2172,11 @@ html, body {
   min-height: 100%;
   width: auto;
   overflow: visible;
+  /* No text inflation on iOS: a slide is a block wider than a tablet window,
+     which is what makes WebKit grow its type -- and it grows the type alone,
+     so the deck is laid out differently rather than merely larger. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 #myst-css-namespace {
   min-height: 100vh;
@@ -3416,7 +3421,8 @@ export async function exportSlides(tab) {
   // numbers -- which is why these rules are built rather than kept in a file.
   const extra =
     `${slidesPrintCss(w, h)}\n` +
-    `html, body { margin: 0; padding: 0; height: 100%; background: var(--panel-bg, #fff); }\n` +
+    `html, body { margin: 0; padding: 0; height: 100%; background: var(--panel-bg, #fff);\n` +
+    `  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }\n` +
     `.slide-frozen-code { margin: 0; padding: 0.6em 0.9em; overflow: auto; font-family: ui-monospace, monospace;\n` +
     `  font-size: 0.75em; line-height: 1.35; background: rgba(127,127,127,0.09); border-radius: 4px; white-space: pre-wrap; }\n` +
     // Where a link just landed. On the element itself rather than around it,

@@ -1096,6 +1096,15 @@ const SlideStyles = css`
     /* Each slide numbers its own reveals, from one. */
     counter-reset: slide-fragment;
     box-sizing: border-box;
+    /* iOS inflates the text of a block wider than the window, so that it can
+       be read without zooming. A slide is exactly that block -- 1280 nominal
+       pixels inside a tablet window, scaled down to fit -- and the inflation
+       touches the type alone, not the figures, the boxes or the margins. The
+       deck came out with a layout that was not the one rehearsed: not a zoom,
+       a different slide. The slide box carries its own scale, so there is
+       nothing here for the autosizer to improve. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     width: var(--slide-w, 1280px);
     height: var(--slide-h, 720px);
     /* Four longhands rather than one shorthand, deliberately. This rule used
