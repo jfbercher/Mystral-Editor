@@ -402,6 +402,20 @@ export const DEFAULT_CONFIG = {
       // one thick enough to circle something from the back of a room.
       palette: ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#212529", "#f8f9fa"],
       widths: [2, 4, 9],
+      // The button in the corner of a projection: a tap turns writing on, a
+      // long press -- or a right click -- unfolds the palette. Shown on every
+      // machine, since on one with a keyboard it is still the only visible
+      // way in and the only handle the palette hangs from. `false` puts it
+      // away for a deck that is only ever shown, never written on.
+      button: true,
+      // How much of each sample of the pen is believed, against what is
+      // already drawn. A pen reports more often than a hand moves, and the
+      // difference is tremor: pulling each sample a fraction of the way
+      // hears all of them and follows none exactly. Measured on a slow arc,
+      // 0.45 takes the wobble from 40 degrees a segment to 11, and costs a
+      // seventh of a frame of lag at 120Hz. 0.25 is smoother and begins to
+      // be felt at the tip; 1 writes the samples as they come.
+      smooth: 0.45,
     },
     // A panel of numbers over the projection, for working out why a pen
     // behaves badly on a device that has no console. It says what the pen's

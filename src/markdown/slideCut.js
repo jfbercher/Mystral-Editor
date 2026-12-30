@@ -518,6 +518,7 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
       const block = (fm.ink && typeof fm.ink === "object" && fm.ink) || {};
       const base = (defaults.ink && typeof defaults.ink === "object" && defaults.ink) || {};
       const penSet = block.pen ?? fm.inkPen ?? fm.inkpen ?? fm["ink-pen"] ?? base.pen;
+      const buttonSet = block.button ?? fm.inkButton ?? fm.inkbutton ?? fm["ink-button"] ?? base.button;
       return {
         color: text(block.color, fm.inkColor, fm.inkcolor, fm["ink-color"], base.color) || "#e03131",
         width: pick(block.width, fm.inkWidth, fm.inkwidth, fm["ink-width"], base.width) ?? 4,
@@ -530,6 +531,8 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
         // not a palette.
         palette: Array.isArray(block.palette) ? block.palette : Array.isArray(base.palette) ? base.palette : undefined,
         widths: Array.isArray(block.widths) ? block.widths : Array.isArray(base.widths) ? base.widths : undefined,
+        button: !(buttonSet === false || /^(false|off|no|none|hidden)$/i.test(String(buttonSet ?? ""))),
+        smooth: pick(block.smooth, fm.inkSmooth, fm.inksmooth, fm["ink-smooth"], base.smooth) ?? 0.45,
       };
     })(),
     // The panel of numbers over a projection, for working out why a pen
@@ -688,6 +691,63 @@ export function slideOverrides(text) {
   return out;
 }
 
+/**
+ * Where a `% key: value` line can be written so that `slideOverrides` reads it.
+ *
+ * The twin of the scan above, and it has to stay its twin: a line written one
+ * row too low lands in the slide's text instead of its settings. The two are
+ * kept honest by a test that writes an identifier at this offset and reads it
+ * back through `slideOverrides`, rather than by sharing code they would then
+ * drift away from in different directions.
+ *
+ * Returned as a line offset inside the slide's own text, zero-based.
+ */
+export function slideHeadInsert(text) {
+  const lines = String(text ?? "").split("\n");
+  let i = 0;
+  if (lines[i]?.trim() === "") i += 1;
+  if (/^[ \t]*\+{3}(?!\+)/.test(lines[i] ?? "")) {
+    i += 1;
+  } else if (/^-{3,}\s*$/.test(lines[i] ?? "")) {
+    if (i === 0 && lines.slice(1).some((l) => /^-{3}\s*$/.test(l))) {
+      i = lines.findIndex((l, k) => k > 0 && /^-{3}\s*$/.test(l)) + 1;
+    } else {
+      i += 1;
+    }
+  }
+  // Under the slide's title, or at the end of the settings it already has --
+  // where a hand would have written it. Blank lines are stepped over without
+  // being taken as the place, or the line would come to rest against the
+  // first paragraph with the whole head above it.
+  let anchor = i;
+  let seenHead = false;
+  let skippedHeading = false;
+  for (; i < lines.length; i += 1) {
+    const line = lines[i];
+    // A blank line ends the head once the head has begun. The settings a
+    // slide declares sit against its title; a `%` line further down, past an
+    // empty line, is a comment in the body -- `% slide-vspace` is one -- and
+    // writing after it would drop the identifier into the content.
+    if (line.trim() === "") {
+      if (seenHead) break;
+      continue;
+    }
+    if (!skippedHeading && /^#{1,6}\s/.test(line)) {
+      skippedHeading = true;
+      seenHead = true;
+      anchor = i + 1;
+      continue;
+    }
+    if (/^\s*%\s*[A-Za-z][A-Za-z0-9_-]*\s*:/.test(line)) {
+      seenHead = true;
+      anchor = i + 1;
+      continue;
+    }
+    break;
+  }
+  return anchor;
+}
+
 /** A CSS value tame enough to put in a style attribute. */
 const tameValue = (v) => {
   const t = String(v ?? "").trim();
@@ -770,6 +830,13 @@ export function slideFurnitureData(overrides) {
   // not "not worth keeping" -- a paragraph that explains something to the
   // reader of the page has no place on a screen read from the back of a room.
   // `skip` is taken as a spelling of the same thing.
+  // The slide's own identifier, written by the editor when its ink is first
+  // kept, and read back from the attribute it becomes. Letters, digits, dash
+  // and underscore: it ends up in an attribute and in a file name's company,
+  // and a slide that writes something else into it has written a word, not an
+  // identifier.
+  const id = String(o.id ?? "").trim();
+  if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) data.id = id;
   const hide = o.hidden ?? o.skip;
   if (hide !== undefined && !/^(false|no|0|off)$/i.test(String(hide).trim())) data.hidden = "1";
   return data;

@@ -29,6 +29,9 @@ import {
   saveBackupFile
 } from './fs.js';
 import { loadSidecar, applySidecarOutputs, scheduleNamespaceRestore, saveSidecarWithNamespace, saveSidecarToFile } from "./sidecar.js";
+// Annotations drawn on the deck. Beside the cell-output sidecar and never
+// inside it: that one is a cache and may be deleted, a year of ink may not.
+import { saveInk, loadInk } from "./inkSidecar.js";
 import { convertNotebookToMyst, convertMystToNotebook } from "../ipynb2mystLib.js";
 import { foldFrontmatter, shouldFoldFrontmatter } from "../../extensions/frontmatterFold.js";
 import { syncDocumentMode } from "../viewMode.js";
@@ -403,6 +406,9 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
           applySidecarOutputs(_sidecar, editorId);       // sync – populates restoredOutputCache
           scheduleNamespaceRestore(_sidecar);  // async fire-and-forget
         }
+        // And the ink of this document, if it kept any: read now, laid on the
+        // slides when the deck is opened, which may be in a minute or never.
+        loadInk(mountedPath, getFileName(mountedPath), editorId).catch((e) => console.warn("[ink] load failed:", e));
         return { text: async () => textContent };
       } else {
         const options = { mode: "readwrite" };
@@ -435,6 +441,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
             applySidecarOutputs(nbSidecar, editorId);
             scheduleNamespaceRestore(nbSidecar);
           }
+          loadInk(null, tab.currentFileName, editorId).catch((e) => console.warn("[ink] load failed:", e));
           showToast(
             `Notebook converted to MyST Markdown. Use "Save as" to write ${tab.currentFileName}; the notebook is left untouched.`,
             "success",
@@ -464,6 +471,11 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
           applySidecarOutputs(_sidecar, editorId);
           scheduleNamespaceRestore(_sidecar);
         }
+        // And the document's ink. On the web the companion lives in the
+        // working folder, which may not have been chosen yet -- so this is a
+        // first attempt rather than the only one; the slide view asks again
+        // when a deck is opened.
+        loadInk(null, tab.currentFileName, editorId).catch((e) => console.warn("[ink] load failed:", e));
         // On the web a FileSystemFileHandle carries no access to its parent
         // directory -- the File System Access API deliberately withholds it.  So
         // relative paths stay unresolvable until a working folder is granted
@@ -797,6 +809,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
       tab.markSaved(editorText);
       await tab.saveCommentsForCurrentFile();
       if (!skipSidecar) saveSidecarWithNamespace(tab.currentFileHandle, editorId).catch(e => console.warn('[sidecar] save failed:', e));
+      saveInk(tab.currentFileHandle, tab.currentFileName, editorId).catch((e) => console.warn("[ink] save failed:", e));
       showToast(`Save: ${tab.currentFileName} successful.`);
       console.log(`Saved (Tauri): ${tab.currentFileName}`);
     } else if (isFallbackHandle(tab.currentFileHandle)) {
@@ -812,6 +825,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
       tab.markSaved(editorText);
       await tab.saveCommentsForCurrentFile(); 
       if (!skipSidecar) saveSidecarWithNamespace(tab.currentFileKey, editorId).catch(e => console.warn('[sidecar] save failed:', e));
+      saveInk(null, tab.currentFileName, editorId).catch((e) => console.warn("[ink] save failed:", e));
       showToast(`Save: ${tab.currentFileName} successful.`);
       console.log(`Saved: ${tab.currentFileName}`);
     }
@@ -893,6 +907,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
           tab.markSaved(content);
           await tab.saveCommentsForCurrentFile();
           saveSidecarWithNamespace(filePath, editorId).catch(e => console.warn('[sidecar] saveAs failed:', e));
+          saveInk(filePath, getFileName(filePath), editorId).catch((e) => console.warn("[ink] saveAs failed:", e));
           showToast(`Save-as successful.`);
           return true;
         }
@@ -940,6 +955,14 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
     a.download = tab.currentFileName || "document.md";
     a.click();
     URL.revokeObjectURL(a.href);
+    // The companion goes the same way, since nothing here can be written to:
+    // two files with one name, which is the arrangement everywhere else. A
+    // browser that asks twice is the price of a folder it may not write in.
+    saveInk(null, tab.currentFileName, editorId, { download: true })
+      .then((how) => {
+        if (how === "download") showToast(`Annotations downloaded beside the document.`, "success", 5000);
+      })
+      .catch((e) => console.warn("[ink] download failed:", e));
     return true;
   };
 

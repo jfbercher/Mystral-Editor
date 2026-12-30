@@ -20,6 +20,9 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { createLogger, Logger } from "./logger";
 import { setupPreviewPopups, invalidatePreviewMapCache } from "./utils/previewPopup";
 import { attachSlideView } from "./markdown/slidesView";
+import { assignSlideIds } from "./markdown/slideIdentity";
+import { slideHeadInsert } from "./markdown/slideCut";
+import { rememberInk, recallInk, reloadInk } from "./utils/local_utils/inkSidecar";
 
 
 
@@ -287,7 +290,18 @@ const MystEditor = () => {
     if (options.mode.value !== "Slides") return;
     const el = text.preview.value;
     if (!el) return;
-    return attachSlideView(el, () => text.slideSettings);
+    // The view asks for names when a talk ends; the document is here, not
+    // there, so the writing is passed to it rather than reached for.
+    return attachSlideView(el, () => text.slideSettings, {
+      identify: (chunkEls) =>
+        editorView.value ? assignSlideIds(chunkEls, { chunks: text.chunks, view: editorView.value, headInsert: slideHeadInsert }) : null,
+      // The strokes are the view's; where they are kept is the document's
+      // business, and the two meet here.
+      onInk: (data) => rememberInk(options.id.value, data),
+      // What is already known, or a fresh look: on the web the folder the
+      // companion lives in may have been granted since the document opened.
+      savedInk: () => recallInk(options.id.value) ?? reloadInk(options.id.value),
+    });
   });
 
   useEffect(() => {

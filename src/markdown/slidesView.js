@@ -587,7 +587,7 @@ function inCellEditor() {
  * Turn `preview` into a strip of slides, and keep it measured.
  * @returns {() => void} a cleanup that undoes everything it set.
  */
-export function attachSlideView(preview, getSettings = () => null) {
+export function attachSlideView(preview, getSettings = () => null, { identify = null, onInk = null, savedInk = null } = {}) {
   if (!preview) return () => {};
 
   /**
@@ -648,7 +648,26 @@ export function attachSlideView(preview, getSettings = () => null) {
   });
   // Ink: the laser's permanent brother. It asks the laser whether it is on,
   // since a hand holding a pen over a slide means one thing at a time.
-  const ink = createSlideInk(preview, getSettings, { blocked: () => laser.isOn() });
+  /**
+   * What is on the slides, kept as something that outlives them.
+   *
+   * A render replaces the elements of every slide whose text changed, and
+   * the ink lives inside those elements -- so what the pen draws is read out
+   * as it is drawn, by slide identifier, and laid back after a render that
+   * took it away. Without this the ink lasted until the next keystroke in
+   * the document, and the companion file was written from nothing.
+   */
+  let currentInk = null;
+  let inkLaid = false;
+
+  const ink = createSlideInk(preview, getSettings, {
+    blocked: () => laser.isOn(),
+    onChange: () => {
+      currentInk = ink.snapshot("id");
+      inkLaid = true;
+      publishInk();
+    },
+  });
   inkRef = ink;
 
   // A figure, full screen, while the deck is being shown: see
@@ -1186,6 +1205,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     // does not cost what was written.
     ink.off();
     delete preview.dataset.slideInk;
+    nameAnnotatedSlides();
     stopPenButton();
     stopProbe();
     presenting = false;
@@ -1545,7 +1565,12 @@ export function attachSlideView(preview, getSettings = () => null) {
   };
 
   const startPenButton = () => {
-    if (penBtn || !(navigator.maxTouchPoints > 0)) return;
+    // On every machine, not only on the ones with a touch screen. It was the
+    // keyboard's absence that called it into being, and that made it easy to
+    // forget that on a desktop it is the only visible way in: `a` writes, but
+    // only for someone who has been told, and the palette hangs off this
+    // button alone. `slides.ink.button: false` puts it away.
+    if (penBtn || ink.style().button === false) return;
     penBtn = document.createElement("button");
     penBtn.type = "button";
     penBtn.className = "slide-pen-btn";
@@ -1573,6 +1598,17 @@ export function attachSlideView(preview, getSettings = () => null) {
       }, 450);
     });
     for (const type of ["pointerup", "pointerleave", "pointercancel"]) penBtn.addEventListener(type, cancelPress);
+    // A long press is a tablet's gesture; a right click is the same sentence
+    // said with a mouse. Both unfold the palette, and the menu the browser
+    // would otherwise open over the projection is not wanted here.
+    penBtn.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancelPress();
+      unfolded = true;
+      if (palette) closePalette();
+      else openPalette();
+    });
     penBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       if (unfolded) {
@@ -1677,6 +1713,109 @@ export function attachSlideView(preview, getSettings = () => null) {
     deckStats.worstFrame = 0;
   };
 
+  /**
+   * The slides that were written on, given names, as the talk ends.
+   *
+   * Writing into the document re-renders the slides it changed, and the ink
+   * lives inside those elements -- so it is lifted off first, by rank, and
+   * laid back on afterwards, when the names have arrived. Rank is the right
+   * key for exactly this moment: nothing is being added or removed, only a
+   * comment line inside slides that already exist.
+   *
+   * Done at the end of a projection and never during one: a re-render in the
+   * middle of a talk would take the ink off the screen under the speaker.
+   */
+  let pendingInk = null;
+  let pendingTimer = 0;
+
+  /**
+   * What was drawn, handed to whoever keeps it.
+   *
+   * Said by slide identifier, which is the only key that survives the deck
+   * being edited -- so it is said after the names have been written, and
+   * again when the slide view is left.
+   */
+  function publishInk() {
+    if (!onInk) return;
+    const { w, h } = slideSize(getSettings());
+    onInk({ slides: currentInk ?? ink.snapshot("id"), size: { w, h } });
+  }
+
+  /**
+   * The ink of an earlier day, laid on the slides that answer to its names.
+   *
+   * Tried again after each render rather than once when the view opens: the
+   * companion file is read while the document is opened, which may be before
+   * this view exists or a moment after, and a slide only answers to its name
+   * once it carries one.
+   */
+  function layStoredInk() {
+    if (inkLaid || !savedInk) return;
+    // The answer may be a promise: looking for the file can mean waiting for
+    // a folder the reader has only just granted.
+    const answer = savedInk();
+    if (answer && typeof answer.then === "function") {
+      answer.then((data) => lay(data)).catch(() => {});
+      return;
+    }
+    lay(answer);
+  }
+
+  function lay(data) {
+    if (inkLaid || !data?.slides || !Object.keys(data.slides).length) return;
+    const laid = ink.restore(data.slides, "id");
+    if (!laid) return;
+    currentInk = data.slides;
+    inkLaid = true;
+    console.log(`[slides] ${laid} stroke(s) restored from the document's companion file.`);
+  }
+
+  /** A render that wiped the ink: what was drawn is put back on. */
+  function keepInkThroughRender() {
+    if (!currentInk) {
+      layStoredInk();
+      return;
+    }
+    const expected = Object.values(currentInk).reduce((n, strokes) => n + (strokes?.length ?? 0), 0);
+    if (expected && ink.count() < expected) ink.restore(currentInk, "id");
+  }
+
+  const layInkBack = () => {
+    if (!pendingInk) return;
+    const data = pendingInk;
+    pendingInk = null;
+    clearTimeout(pendingTimer);
+    ink.restore(data, "index");
+    currentInk = ink.snapshot("id");
+    inkLaid = true;
+    publishInk();
+  };
+
+  const nameAnnotatedSlides = () => {
+    if (!identify) return;
+    const written = slides().filter((el) => ink.hasInk(el));
+    if (!written.length) return;
+    const unnamed = written.filter((el) => !el.dataset.slideId);
+    if (!unnamed.length) {
+      publishInk();
+      return;
+    }
+    pendingInk = ink.snapshot("index");
+    let done = null;
+    try {
+      done = identify(unnamed);
+    } catch (err) {
+      console.warn("[slides] the slides could not be named:", err);
+      pendingInk = null;
+      return;
+    }
+    if (done?.lost?.length)
+      console.warn(`[slides] ${done.lost.length} annotated slide(s) could not be placed in the document, so their ink is not named.`);
+    // The render is the document's own business and does not announce itself;
+    // the observer below hears it, and this is the floor under that.
+    pendingTimer = setTimeout(layInkBack, 600);
+  };
+
   // Leaving fullscreen by the browser's own means -- Escape, the system
   // gesture, another window -- has to end the presentation too, or the pane
   // would stay in projection mode inside the editor.
@@ -1710,13 +1849,25 @@ export function attachSlideView(preview, getSettings = () => null) {
     return lastPointerType === "touch" || lastPointerType === "pen";
   };
 
+  /** Whether a click landed on the slide itself rather than beside it. */
+  const onSlideSurface = (ev) => {
+    const box = (slides()[slide] ?? null)?.getBoundingClientRect();
+    if (!box || !(box.width > 0)) return true;
+    return ev.clientX >= box.left && ev.clientX <= box.right && ev.clientY >= box.top && ev.clientY <= box.bottom;
+  };
+
   const onClick = (ev) => {
     if (!presenting) return;
-    // While the laser is on the button draws, so a circle drawn around a term
-    // must not also move the deck on. Navigation is then the keyboard's,
-    // which is where a speaker's hand already is. Before the panorama, which
-    // the laser is never up in: `l` turns it off on the way there.
-    if (laser.isOn()) return;
+    // The margin navigates, the slide belongs to the tool in hand.
+    //
+    // While the laser is up, a click on the slide draws with it and must not
+    // also move the deck on. Around the slide there is nothing to point at:
+    // that band -- whatever the window leaves over once the slide is scaled
+    // into it -- turns the page, which is what the ink has done all along by
+    // simply refusing a contact that lands on no slide. Without this, moving
+    // from one slide to the next meant putting the laser away and taking it
+    // out again. Before the panorama, which the laser is never up in.
+    if (laser.isOn() && onSlideSurface(ev)) return;
     // A pen that has just written also produces a click, which would turn the
     // page under the line it drew -- and so does a palm resting on the glass
     // and lifting again while the pen is still writing. A click carries no
@@ -1851,6 +2002,18 @@ export function attachSlideView(preview, getSettings = () => null) {
   };
   preview.addEventListener("wheel", onWheel, { passive: false });
 
+  /**
+   * Ink from another day, put back on the slides that carry its names.
+   *
+   * Once, when the view opens: a slide answers to its identifier, so there is
+   * nothing to match up and nothing to guess. A deck whose nominal size has
+   * changed since is still drawn correctly, the strokes being in the
+   * coordinates of that box rather than of any screen -- only their
+   * proportions would be off, which is a question for the day somebody
+   * actually resizes a deck mid-year.
+   */
+  layStoredInk();
+
   const resizeObserver = new ResizeObserver(() => {
     deckStats.resizes += 1;
     schedule();
@@ -1874,6 +2037,9 @@ export function attachSlideView(preview, getSettings = () => null) {
     // A pen writing is not a document changing: see inkOnlyMutations.
     if (inkOnlyMutations(records)) return;
     deckStats.mutations += 1;
+    // A render has just happened -- which is what we were waiting for.
+    if (pendingInk) layInkBack();
+    else keepInkThroughRender();
     keepControls();
     settled();
   });
@@ -1904,6 +2070,7 @@ export function attachSlideView(preview, getSettings = () => null) {
     document.removeEventListener("fullscreenchange", onFullscreen);
     clearInterval(clockTimer);
     clockTimer = 0;
+    publishInk();
     laser.destroy();
     ink.destroy();
     stopPenButton();

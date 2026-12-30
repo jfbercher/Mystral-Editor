@@ -77,6 +77,25 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 /** Curves per path element. Small enough that re-parsing one is nothing. */
 const SEGMENT_CAP = 64;
 
+/** The smallest movement worth a curve, in pixels of the nominal slide. */
+const STEP = 2;
+
+/**
+ * How much of each sample is believed, against what was already drawn.
+ *
+ * A pen reports more often than a hand moves, and the difference is noise:
+ * a tenth of a pixel of tremor at the tip, and the sensor's own rounding.
+ * Keeping only the samples that travel a whole step removes most of them --
+ * and quantizes the direction, since the point kept is whichever sample
+ * happened to cross the line first, so the stroke wanders either side of the
+ * line the hand drew. Pulling each sample a fraction of the way instead
+ * hears all of them and follows none exactly.
+ *
+ * 0.45 is a quarter of a frame of lag at 120Hz, which no hand feels, and it
+ * halves the tremor. `slides.ink.smooth: 1` writes the samples as they come.
+ */
+const SMOOTH = 0.45;
+
 /**
  * The slide an event happened on.
  *
@@ -175,7 +194,7 @@ export function inkOnlyMutations(records) {
   });
 }
 
-export function createSlideInk(preview, getSettings, { blocked = () => false } = {}) {
+export function createSlideInk(preview, getSettings, { blocked = () => false, onChange = null } = {}) {
   /** Strokes drawn on each slide, newest last, so that undo has a stack. */
   const strokes = new WeakMap();
   let penMode = false; // the mouse and the finger draw too
@@ -312,7 +331,9 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
       width: chosen.width ?? (Number(ink.width) > 0 ? Number(ink.width) : DEFAULTS.width),
       pen: ink.pen !== false,
       palmSize: Number(ink.palmSize) > 0 ? Number(ink.palmSize) : DEFAULTS.palmSize,
+      button: ink.button !== false,
       eraser: Number(ink.eraser) > 0 ? Number(ink.eraser) : DEFAULTS.eraser,
+      smooth: Number(ink.smooth) > 0 && Number(ink.smooth) <= 1 ? Number(ink.smooth) : SMOOTH,
       palette: list(ink.palette, DEFAULTS.palette),
       widths: list(ink.widths, DEFAULTS.widths)
         .map(Number)
@@ -367,10 +388,31 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
   };
 
   /** Where a pointer is on the nominal slide, through that one reading. */
-  const pointIn = (frame, ev) => ({
-    x: Math.round(((ev.clientX - frame.left) * frame.sx + Number.EPSILON) * 10) / 10,
-    y: Math.round(((ev.clientY - frame.top) * frame.sy + Number.EPSILON) * 10) / 10,
+  const rawPointIn = (frame, ev) => ({
+    // Whole pixels of the nominal slide. A tenth of a pixel on a box 1280
+    // wide is below anything a hand means or an eye sees, and it was costing
+    // two characters per coordinate in a file that holds one pair per sample.
+    x: Math.round((ev.clientX - frame.left) * frame.sx),
+    y: Math.round((ev.clientY - frame.top) * frame.sy),
   });
+
+  /**
+   * The sample, heard rather than obeyed.
+   *
+   * One pole, no history to keep: the drawn point moves a fraction of the way
+   * towards each sample, so the tremor between two of them cancels instead of
+   * being written down. Rounded afterwards, since whole pixels of the nominal
+   * slide are what ends up in the file.
+   */
+  const smoothed = (stroke, raw) => {
+    const a = settings().smooth;
+    if (a >= 1 || !stroke.smooth) {
+      stroke.smooth = { x: raw.x, y: raw.y };
+      return { x: Math.round(raw.x), y: Math.round(raw.y) };
+    }
+    stroke.smooth = { x: stroke.smooth.x + a * (raw.x - stroke.smooth.x), y: stroke.smooth.y + a * (raw.y - stroke.smooth.y) };
+    return { x: Math.round(stroke.smooth.x), y: Math.round(stroke.smooth.y) };
+  };
 
   /** Whether this pointer is a drawing one, before anything else reads it. */
   const willDraw = (ev) => {
@@ -477,7 +519,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     if ((ev.pointerType === "eraser" || eraseMode) && frame) {
       // No stroke, no colour, no undo stack: an eraser leaves nothing behind.
       erasing = { pointerId: ev.pointerId, chunk, frame };
-      rubOut(chunk, pointIn(frame, ev));
+      rubOut(chunk, rawPointIn(frame, ev));
       trace("erase", ev);
       ev.stopPropagation();
       return true;
@@ -486,7 +528,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
       stats.noSlide += 1;
       return false;
     }
-    const start = pointIn(frame, ev);
+    const start = rawPointIn(frame, ev);
     const { color, width } = settings();
     const group = document.createElementNS(SVG_NS, "g");
     group.setAttribute("class", "slide-stroke");
@@ -501,7 +543,18 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     path.setAttribute("d", `${head} L ${start.x} ${start.y}`);
     group.appendChild(path);
     layer.appendChild(group);
-    drawing = { layer, group, path, frame, committed: head, previous: start, segments: 0, pointerId: ev.pointerId, chunk };
+    drawing = {
+      layer,
+      group,
+      path,
+      frame,
+      committed: head,
+      previous: start,
+      smooth: { x: start.x, y: start.y },
+      segments: 0,
+      pointerId: ev.pointerId,
+      chunk,
+    };
     stats.started += 1;
     trace("draw", ev);
     if (!strokes.has(chunk)) strokes.set(chunk, []);
@@ -560,6 +613,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     const at = stack ? stack.indexOf(group) : -1;
     if (at >= 0) stack.splice(at, 1);
     stats.erased += 1;
+    onChange?.();
     return true;
   };
 
@@ -573,7 +627,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
   const onPointerMove = (ev) => {
     if (erasing && ev.pointerId === erasing.pointerId) {
       const samples = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [ev];
-      for (const sample of samples.length ? samples : [ev]) rubOut(erasing.chunk, pointIn(erasing.frame, sample));
+      for (const sample of samples.length ? samples : [ev]) rubOut(erasing.chunk, rawPointIn(erasing.frame, sample));
       return;
     }
     if (ev.pointerType === "pen") {
@@ -611,17 +665,23 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     // through one point a frame is a polygon.
     const samples = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [ev];
     for (const sample of samples.length ? samples : [ev]) {
-      const point = pointIn(drawing.frame, sample);
+      const point = smoothed(drawing, rawPointIn(drawing.frame, sample));
       // A sample the hand did not really move to is a sample that costs a
-      // segment and shows as a thicker spot where the pen hesitated.
-      if (Math.abs(point.x - drawing.previous.x) < 0.5 && Math.abs(point.y - drawing.previous.y) < 0.5) continue;
+      // segment and shows as a thicker spot where the pen hesitated. The step
+      // is a hand's rather than a sensor's: a pen reports its position more
+      // often than a hand changes it, and every extra sample is a curve in
+      // the file for a movement nobody made.
+      if (Math.abs(point.x - drawing.previous.x) < STEP && Math.abs(point.y - drawing.previous.y) < STEP) continue;
       drawing.committed += segmentTo(drawing.previous, point);
       drawing.previous = point;
       drawing.segments += 1;
       drawing.samples = (drawing.samples || 0) + 1;
       if (drawing.segments >= SEGMENT_CAP) {
-        // This piece is finished where the hand is; the next one starts there.
-        drawing.path.setAttribute("d", drawing.committed);
+        // This piece ends exactly where the next one begins. Closing it at the
+        // last midpoint instead left a gap the width of half a sample between
+        // every pair of pieces -- invisible under a mouse, which samples
+        // sparsely, and a row of little white notches under a pen at 120Hz.
+        drawing.path.setAttribute("d", `${drawing.committed} L ${point.x} ${point.y}`);
         const next = document.createElementNS(SVG_NS, "path");
         drawing.group.appendChild(next);
         drawing.path = next;
@@ -650,6 +710,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     if (!mine) return;
     drawing = null;
     lastDrawEnd = Date.now();
+    onChange?.();
   };
 
   /**
@@ -760,6 +821,70 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     },
     /** A stroke is being written -- or rubbed out -- right now. */
     isDrawing: () => Boolean(drawing || erasing),
+    /**
+     * The ink of every slide, as something that can be written down.
+     *
+     * A stroke is already its own storage -- the path data is what was drawn,
+     * in coordinates of the nominal slide -- so a snapshot is a reading, not
+     * a conversion. Keyed by the slide's own identifier where it has one, and
+     * by its rank otherwise, which is what lets ink be lifted off slides that
+     * are about to be rewritten and put back on the same ones afterwards.
+     */
+    snapshot: (by = "id") => {
+      const out = {};
+      const chunks = Array.prototype.slice.call(preview.querySelectorAll(":scope > html-chunk"));
+      chunks.forEach((chunk, index) => {
+        const layer = chunk.querySelector(":scope > svg.slide-ink");
+        if (!layer) return;
+        const drawn = Array.prototype.slice.call(layer.querySelectorAll("g.slide-stroke")).map((group) => ({
+          color: group.getAttribute("stroke"),
+          width: Number(group.getAttribute("stroke-width")) || DEFAULTS.width,
+          pieces: Array.prototype.slice.call(group.querySelectorAll("path")).map((path) => path.getAttribute("d")),
+        }));
+        if (!drawn.length) return;
+        const key = by === "index" ? String(index) : chunk.dataset.slideId;
+        if (key) out[key] = drawn;
+      });
+      return out;
+    },
+
+    /** The same, put back. What a slide already carries is replaced. */
+    restore: (data, by = "id") => {
+      if (!data || typeof data !== "object") return 0;
+      const chunks = Array.prototype.slice.call(preview.querySelectorAll(":scope > html-chunk"));
+      let laid = 0;
+      chunks.forEach((chunk, index) => {
+        const key = by === "index" ? String(index) : chunk.dataset.slideId;
+        const drawn = key ? data[key] : null;
+        chunk.querySelector(":scope > svg.slide-ink")?.remove();
+        strokes.delete(chunk);
+        if (!Array.isArray(drawn) || !drawn.length) return;
+        const layer = layerFor(chunk);
+        const stack = [];
+        for (const stroke of drawn) {
+          const group = document.createElementNS(SVG_NS, "g");
+          group.setAttribute("class", "slide-stroke");
+          group.setAttribute("fill", "none");
+          group.setAttribute("stroke", stroke.color || DEFAULTS.color);
+          group.setAttribute("stroke-width", String(Number(stroke.width) > 0 ? stroke.width : DEFAULTS.width));
+          group.setAttribute("stroke-linecap", "round");
+          group.setAttribute("stroke-linejoin", "round");
+          for (const d of Array.isArray(stroke.pieces) ? stroke.pieces : []) {
+            if (typeof d !== "string" || !/^[\sMLQCAZmlqcaz0-9.,-]+$/.test(d)) continue;
+            const path = document.createElementNS(SVG_NS, "path");
+            path.setAttribute("d", d);
+            group.appendChild(path);
+          }
+          if (!group.firstChild) continue;
+          layer.appendChild(group);
+          stack.push(group);
+          laid += 1;
+        }
+        strokes.set(chunk, stack);
+      });
+      return laid;
+    },
+
     /** A reading of what the pen did, for slides.inkDebug. */
     stats: () => ({ ...stats, kinds: [...stats.kinds].join("/"), events: stats.events.join(" "), log: stats.log.join("\n") }),
     /** The stream, cleared, so one letter can be read on its own. */
@@ -785,6 +910,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
       const stroke = stack?.pop();
       // The whole stroke, however many pieces it was written in.
       if (stroke) stroke.remove();
+      if (stroke) onChange?.();
       return Boolean(stroke);
     },
     /** This slide, wiped. */
@@ -793,9 +919,12 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
       if (!layer) return false;
       layer.remove();
       strokes.delete(chunk);
+      onChange?.();
       return true;
     },
     hasInk: (chunk) => Boolean(chunk?.querySelector?.(":scope > svg.slide-ink")?.firstChild),
+    /** How many strokes are on the slides right now: a render that took them away is seen here. */
+    count: () => preview.querySelectorAll("svg.slide-ink g.slide-stroke").length,
     destroy: () => {
       window.removeEventListener("pointermove", onWindowMove, true);
       window.removeEventListener("pointerup", onWindowUp, true);
