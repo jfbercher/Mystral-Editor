@@ -26,7 +26,7 @@
 import { config } from "../config.js";
 import { createLaser } from "./slideLaser.js";
 import { createFigureZoom, zoomableFrom } from "./slideFigureZoom.js";
-import { createSlideInk } from "./slideInk.js";
+import { createSlideInk, inkOnlyMutations } from "./slideInk.js";
 import { hidePreviewPopup } from "../utils/previewPopup.js";
 import { flushDeferredCellSources } from "./pyodideRunner.js";
 
@@ -936,9 +936,17 @@ export function attachSlideView(preview, getSettings = () => null) {
     clockTimer = setInterval(tickClock, 1000);
   };
 
+  /** What the deck's own machinery cost, for the panel slides.inkDebug shows. */
+  const deckStats = { measures: 0, measureMs: 0, mutations: 0, resizes: 0, worstFrame: 0 };
+
   const schedule = () => {
     if (frame) return;
-    frame = requestAnimationFrame(measure);
+    frame = requestAnimationFrame(() => {
+      const started = performance.now();
+      measure();
+      deckStats.measures += 1;
+      deckStats.measureMs += performance.now() - started;
+    });
   };
 
   // A cell's figure arrives long after the render that made room for it, and
@@ -1136,6 +1144,9 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   const startPresenting = (from = slideInView()) => {
     presenting = true;
+    // Only when the deck asked for it; see startProbe.
+    startProbe();
+    startPenButton();
     dismissPopup();
     slide = Math.max(0, Math.min(from, slideCount() - 1));
     fragment = 0;
@@ -1164,6 +1175,8 @@ export function attachSlideView(preview, getSettings = () => null) {
     // does not cost what was written.
     ink.off();
     delete preview.dataset.slideInk;
+    stopPenButton();
+    stopProbe();
     presenting = false;
     // Leaving the deck forgets where we were, so re-entering plays the
     // entrance of the slide one comes back to, as it should.
@@ -1342,9 +1355,7 @@ export function attachSlideView(preview, getSettings = () => null) {
       // lets a mouse or a finger write too, on a machine with no pen and for
       // the speaker who would rather draw with a thumb than point with one.
       ev.preventDefault();
-      if (ink.toggle()) laser.off();
-      preview.dataset.slideInk = ink.isOn() ? "1" : "";
-      if (!ink.isOn()) delete preview.dataset.slideInk;
+      toggleInk();
     } else if (ev.key === "z" || ev.key === "Z") {
       // The last stroke of this slide, taken back. Held down, it unwinds the
       // slide one stroke at a time, which is what a hand expects of undo.
@@ -1365,6 +1376,143 @@ export function attachSlideView(preview, getSettings = () => null) {
       ev.preventDefault();
       stopPresenting();
     }
+  };
+
+  /**
+   * A panel of numbers over the projection, when a deck asks for it with
+   * `slides.inkDebug: true`.
+   *
+   * A tablet has no console, and writing on a slide is something one can only
+   * judge there. The panel is the instrument: it says whether the pen's
+   * events arrive at all, whether a stroke was refused and for what, and what
+   * the deck's own machinery is doing between two letters. It costs nothing
+   * when the setting is absent, which is the normal case.
+   */
+  /**
+   * The button a tablet needs, since `a` asks for a keyboard.
+   *
+   * An Apple Pencil announces itself as a pen and writes without any of
+   * this. Every other stylus -- and a finger -- is a touch, which the deck
+   * reads as navigation, and on a tablet there was then no way to say "I
+   * want to write": the key that says it does not exist there. The button is
+   * shown while projecting on anything with a touch screen, and it is the
+   * same switch `a` throws.
+   */
+  let penBtn = null;
+
+  const toggleInk = () => {
+    if (ink.toggle()) laser.off();
+    if (ink.isOn()) preview.dataset.slideInk = "1";
+    else delete preview.dataset.slideInk;
+    if (penBtn) penBtn.toggleAttribute("data-on", ink.isOn());
+  };
+
+  const startPenButton = () => {
+    if (penBtn || !(navigator.maxTouchPoints > 0)) return;
+    penBtn = document.createElement("button");
+    penBtn.type = "button";
+    penBtn.className = "slide-pen-btn";
+    penBtn.title = "Write on the slide";
+    penBtn.textContent = "\u270E";
+    // Its own click, and nobody else's: the pane underneath would read it as
+    // a tap in the back zone and go to the previous slide.
+    penBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      toggleInk();
+    });
+    preview.appendChild(penBtn);
+  };
+
+  const stopPenButton = () => {
+    penBtn?.remove();
+    penBtn = null;
+  };
+
+  let probe = null;
+  let probeLine = null;
+  let probeLog = null;
+  let probeTimer = 0;
+  let probeFrames = 0;
+  const probeOn = () => Boolean(getSettings()?.inkDebug);
+
+  const probeTick = () => {
+    if (!probe) return;
+    const s = ink.stats();
+    probeLine.textContent =
+      `${s.kinds || "—"} · down ${s.down} → ${s.started} traits` +
+      (s.refused || s.noSlide || s.onWidget ? ` · refusés ${s.refused} (paumes ${s.palms})/hors-diapo ${s.noSlide}/sur-élément ${s.onWidget}` : "") +
+      ` · up ${s.up} cancel ${s.cancel} perdus ${s.lost} orphelins ${s.orphans} mv-orphelins ${s.strayMoves} rattrapés ${s.rescued}` +
+      ` | measure ${deckStats.measures} (${Math.round(deckStats.measureMs)} ms) mut ${deckStats.mutations} resize ${deckStats.resizes} img ${Math.round(deckStats.worstFrame)} ms`;
+    // Only while nobody is reading it: replacing the text under a finger that
+    // is selecting it is the one way to make a log impossible to copy.
+    if (!probe.contains(preview.getRootNode().getSelection?.()?.anchorNode ?? null)) probeLog.textContent = s.log || "(rien encore)";
+  };
+
+  const probeLoop = (previous) => {
+    if (!probe) return;
+    const now = performance.now();
+    if (previous) deckStats.worstFrame = Math.max(deckStats.worstFrame, now - previous);
+    probeFrames = requestAnimationFrame(() => probeLoop(now));
+  };
+
+  const startProbe = () => {
+    if (probe || !probeOn()) return;
+    probe = document.createElement("div");
+    probe.className = "ink-probe";
+    probeLine = document.createElement("div");
+    probeLog = document.createElement("pre");
+    probeLog.className = "ink-probe-log";
+    const bar = document.createElement("div");
+    bar.className = "ink-probe-bar";
+
+    // Copied rather than read out loud: a stream of pointer events is forty
+    // lines, and typing them back by hand is how a detail gets lost.
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "copier";
+    copy.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const text = `${probeLine.textContent}\n${probeLog.textContent}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        copy.textContent = "copié";
+      } catch {
+        // No clipboard on an insecure origin, and no second chance either:
+        // the text is selected instead, for the system's own menu.
+        const range = document.createRange();
+        range.selectNodeContents(probeLog);
+        const selection = preview.getRootNode().getSelection?.() ?? window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        copy.textContent = "sélectionné";
+      }
+      setTimeout(() => (copy.textContent = "copier"), 1500);
+    });
+
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.textContent = "vider";
+    clear.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ink.clearLog();
+      probeLog.textContent = "(rien encore)";
+    });
+
+    bar.append(copy, clear);
+    probe.append(probeLine, probeLog, bar);
+    preview.appendChild(probe);
+    probeTimer = setInterval(probeTick, 250);
+    probeLoop(0);
+  };
+
+  const stopProbe = () => {
+    clearInterval(probeTimer);
+    cancelAnimationFrame(probeFrames);
+    probe?.remove();
+    probe = null;
+    probeLine = null;
+    probeLog = null;
+    deckStats.worstFrame = 0;
   };
 
   // Leaving fullscreen by the browser's own means -- Escape, the system
@@ -1408,9 +1556,11 @@ export function attachSlideView(preview, getSettings = () => null) {
     // the laser is never up in: `l` turns it off on the way there.
     if (laser.isOn()) return;
     // A pen that has just written also produces a click, which would turn the
-    // page under the line it drew. A click carries no pointer type, so the
-    // stroke that just ended answers for it.
-    if (ink.justDrew()) return;
+    // page under the line it drew -- and so does a palm resting on the glass
+    // and lifting again while the pen is still writing. A click carries no
+    // pointer type, so the stroke in progress, or the one that just ended,
+    // answers for it.
+    if (ink.isDrawing() || ink.justDrew()) return;
     // In the panorama every click is a choice, including one that lands on a
     // cell's button or a link: a thumbnail is a picture of a slide, not a
     // slide one can work in.
@@ -1539,7 +1689,10 @@ export function attachSlideView(preview, getSettings = () => null) {
   };
   preview.addEventListener("wheel", onWheel, { passive: false });
 
-  const resizeObserver = new ResizeObserver(schedule);
+  const resizeObserver = new ResizeObserver(() => {
+    deckStats.resizes += 1;
+    schedule();
+  });
   resizeObserver.observe(preview);
   // A toolbar sliding away changes what is visible without changing the pane,
   // so the observer above never hears about it.
@@ -1555,7 +1708,10 @@ export function attachSlideView(preview, getSettings = () => null) {
     }
   };
 
-  const mutationObserver = new MutationObserver(() => {
+  const mutationObserver = new MutationObserver((records) => {
+    // A pen writing is not a document changing: see inkOnlyMutations.
+    if (inkOnlyMutations(records)) return;
+    deckStats.mutations += 1;
     keepControls();
     settled();
   });
@@ -1588,6 +1744,8 @@ export function attachSlideView(preview, getSettings = () => null) {
     clockTimer = 0;
     laser.destroy();
     ink.destroy();
+    stopPenButton();
+    stopProbe();
     if (previewIsFullscreen()) document.exitFullscreen?.().catch(() => {});
     preview.classList.remove("presenting");
     badge.remove();

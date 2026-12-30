@@ -44,40 +44,109 @@
  */
 
 /** Red, and a line a little thicker than the prose, unless the deck says otherwise. */
-const DEFAULTS = { color: "#e03131", width: 4, pen: true };
+const DEFAULTS = { color: "#e03131", width: 4, pen: true, palmSize: 90 };
+
+/**
+ * How wide a contact has to be before it is a hand rather than a hand's
+ * intention.
+ *
+ * Measured on an iPad: a fingertip reports some 63x63, a resting palm 125x125
+ * or 146x146, a pen tip 1x1. Ninety sits in the gap, far from both. It
+ * matters most in the annotation mode, where touches are allowed to draw --
+ * without this, a palm laid on the glass wrote a stroke of its own, which is
+ * visible in the logs of this investigation and was missed for two days.
+ */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** The slide an event happened on, or null when it happened beside one. */
-function chunkOf(target) {
-  return target?.closest?.("html-chunk") ?? null;
+/** Curves per path element. Small enough that re-parsing one is nothing. */
+const SEGMENT_CAP = 64;
+
+/**
+ * The slide an event happened on.
+ *
+ * Not from the event's target alone. A captured pointer is retargeted to the
+ * element that captured it, and a capture is not always released by the time
+ * the pen comes back down -- the slide was then nowhere to be found, the
+ * stroke was dropped, and writing came back only once the capture had lapsed.
+ * Which is what lifting the pen between two letters felt like. So the point
+ * itself is asked next, and the slide being projected last: in a projection
+ * there is only ever one, and it is the one under the pen by construction.
+ */
+function chunkAt(preview, ev) {
+  const fromTarget = ev.target?.closest?.("html-chunk");
+  if (fromTarget) return fromTarget;
+  const under = document.elementFromPoint?.(ev.clientX, ev.clientY);
+  const fromPoint = under?.closest?.("html-chunk");
+  if (fromPoint) return fromPoint;
+  // Last, the slide being projected -- but only if the pen is really on it.
+  // Beyond its edges lies the black around a projected slide, where a tap is
+  // a tap and must stay one: ink written there would be clipped out of sight
+  // and would still have eaten the click that turns the page.
+  const current = preview.querySelector(":scope > html-chunk[data-slide-current]");
+  const rect = current?.getBoundingClientRect();
+  const inside = rect && ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom;
+  return inside ? current : null;
 }
 
 /**
- * A stroke as a path, smoothed through the midpoints of the samples.
+ * The curve joining one sample to the next, appended as the hand moves.
  *
  * Joining the samples with straight lines shows every one of them as a corner
- * on a slow stroke, and a pen reports a lot of samples. Each segment is drawn
- * as a quadratic whose control point is the sample itself and whose end is the
- * midpoint of the next one, which rounds the corners without inventing any
- * curve the hand did not make.
+ * on a slow stroke, and a pen reports a lot of samples. Each segment is a
+ * quadratic whose control point is the previous sample and whose end is the
+ * midpoint of the pair, which rounds the corners without inventing any curve
+ * the hand did not make.
+ *
+ * Appended, and not recomputed. The first version rebuilt the whole path from
+ * every sample on each move: fine for a circle drawn around a word, quadratic
+ * in the length of the stroke, and a sentence written by hand on a tablet is
+ * a long stroke -- the lag reported from an iPad grew with the line. The
+ * committed part of the path never changes once written, so it is kept as a
+ * string and only the live end is redrawn.
+ *
+ * That halved the cost and left the other half with the browser: writing `d`
+ * has it parse the whole attribute again, and the attribute grows with the
+ * stroke -- 64kB over three thousand samples, measured. So a stroke is drawn
+ * in pieces, a new `path` starting where the last one ended every SEGMENT_CAP
+ * curves. The pieces share one `g`, which carries the colour and the width
+ * and is what undo takes away, so a stroke remains one thing to the hand
+ * however many elements it is made of. Round caps make the joins invisible.
  */
-function pathOf(points) {
-  if (points.length === 0) return "";
-  if (points.length === 1) {
-    const [p] = points;
-    // A dot: a zero-length line, which a round cap renders as a disc.
-    return `M ${p.x} ${p.y} L ${p.x} ${p.y}`;
-  }
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 1; i < points.length - 1; i += 1) {
-    const a = points[i];
-    const b = points[i + 1];
-    d += ` Q ${a.x} ${a.y} ${(a.x + b.x) / 2} ${(a.y + b.y) / 2}`;
-  }
-  const last = points[points.length - 1];
-  d += ` L ${last.x} ${last.y}`;
-  return d;
+function segmentTo(previous, point) {
+  return ` Q ${previous.x} ${previous.y} ${(previous.x + point.x) / 2} ${(previous.y + point.y) / 2}`;
+}
+
+/**
+ * Whether a batch of mutations is nothing but ink.
+ *
+ * The slide view watches the pane for added and removed nodes, and a mutation
+ * schedules a measure -- which lays every slide out and tests it for overflow.
+ * Ink adds nodes as the hand moves: a layer on the first stroke, a group on
+ * each one, a path every SEGMENT_CAP curves. Each of those booked a full
+ * measure of the deck, due shortly after the pen left the glass, so writing a
+ * word made the next letter wait for the whole deck to be measured again.
+ * Measured on an iPad, which is what put us on this trail: the drawing itself
+ * took three milliseconds, and the pause came after the lift.
+ *
+ * Ink changes nothing anyone else measures -- the layer is absolutely
+ * positioned inside a slide and takes no space -- so a batch that is only ink
+ * is a batch nobody needs to hear about.
+ */
+export function inkOnlyMutations(records) {
+  // The debug panel belongs here too, and badly needed to: it rewrites its
+  // own text four times a second inside the watched pane, and each rewrite
+  // booked a measure of the whole deck. An iPad reported 256 measures and
+  // three and a half seconds of blocking layout in one session of writing --
+  // the instrument perturbing the thing it was measuring, and perturbing it
+  // in exactly the way the bug under investigation looks like.
+  const OURS = "svg.slide-ink, .ink-probe";
+  const isInk = (node) => node instanceof Element && (node.matches?.(OURS) || Boolean(node.closest?.(OURS)));
+  return records.every((record) => {
+    if (record.target instanceof Element && record.target.closest?.(OURS)) return true;
+    const touched = [...record.addedNodes, ...record.removedNodes];
+    return touched.length > 0 && touched.every(isInk);
+  });
 }
 
 export function createSlideInk(preview, getSettings, { blocked = () => false } = {}) {
@@ -86,6 +155,107 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
   let penMode = false; // the mouse and the finger draw too
   let drawing = null; // { layer, path, points, pointerId, chunk }
   let lastDrawEnd = 0;
+  /**
+   * When the pen was last in contact.
+   *
+   * While a pen is in use the other hand is resting, not tapping: a touch
+   * then is a palm. Measured on an iPad, the palm landed one millisecond
+   * before the pen -- so refusing it only once a stroke is running is too
+   * late, the browser has already begun weighing a gesture and swallows the
+   * pen's movements while it does. The bar of an A arrived as a pointerdown
+   * and a pointerup 1.2s apart with nothing in between: a stroke of one
+   * point, invisible. Within this window a touch is taken out of the
+   * browser's hands as well as ours.
+   */
+  let lastPenAt = 0;
+  const PALM_WINDOW_MS = 2000;
+  /**
+   * Whether this pen has ever reported pressure.
+   *
+   * An Apple Pencil does, and on a recent iPad it also hovers -- so for it,
+   * no pressure means no contact, and a hovering pen must not draw even with
+   * writing turned on. A stylus that reports nothing at all would, by that
+   * same rule, never write. The question is therefore asked of the device
+   * rather than guessed: once pressure has been seen, it is believed; until
+   * then, a pen that moves while writing is on is a pen that is writing.
+   */
+  let sawPenPressure = false;
+  /** Why the last contact was turned away, for the line that records it. */
+  let lastRefusal = "refused";
+  /** What the pen did, for the panel slides.inkDebug puts on a projection. */
+  const stats = {
+    down: 0,
+    started: 0,
+    orphans: 0,
+    up: 0,
+    cancel: 0,
+    lost: 0,
+    noSlide: 0,
+    onWidget: 0,
+    refused: 0,
+    palms: 0,
+    strayMoves: 0,
+    rescued: 0,
+    kinds: new Set(),
+    events: [],
+    log: [],
+  };
+  /**
+   * The whole stream, as it arrives.
+   *
+   * Counters say how often something happened and never say what happened
+   * between two letters, which is where this bug lives: a stroke drawn
+   * straight after another is lost, the same stroke drawn after a pause is
+   * fine. So every event is kept in order, with the pointer that carried it,
+   * its pressure and its buttons, and the time since the first one. Runs of
+   * movement are folded into a count, since a thousand of them say the same
+   * thing as "x1000".
+   *
+   * d = down, m = move, u = up, X = cancel, L = lost capture, and after a
+   * down, what became of it. The types are p for a pen, t for a touch, m for
+   * a mouse.
+   */
+  const LOG_MAX = 80;
+  let logStart = 0;
+  const trace = (what, ev) => {
+    const now = performance.now();
+    if (!logStart) logStart = now;
+    const at = Math.round(now - logStart);
+    stats.events.push(`${what}${ev?.pointerType ? ":" + ev.pointerType[0] : ""}@${at}`);
+    if (stats.events.length > 10) stats.events.shift();
+  };
+
+  const record = (letter, ev, tail = "") => {
+    const now = performance.now();
+    if (!logStart) logStart = now;
+    const at = Math.round(now - logStart);
+    const who = `${ev.pointerType?.[0] ?? "?"}#${ev.pointerId}`;
+    if (letter === "m") {
+      const last = stats.log[stats.log.length - 1];
+      // One line for a run of movement, rather than a hundred.
+      if (last && last.startsWith(`m ${who}`)) {
+        const runs = /\u00d7(\d+)/.exec(last);
+        const count = runs ? Number(runs[1]) + 1 : 2;
+        stats.log[stats.log.length - 1] = `m ${who} \u00d7${count} ${pressureOf(ev)} @${at}`;
+        return;
+      }
+    }
+    stats.log.push(`${letter} ${who} ${pressureOf(ev)}${tail} @${at}`);
+    if (stats.log.length > LOG_MAX) stats.log.shift();
+  };
+
+  /**
+   * Pressure, buttons, and how wide the contact is.
+   *
+   * The last of the three is what tells a palm from a stylus when the system
+   * calls both of them a touch: a hand covers tens of pixels, a tip two or
+   * three. An iPad refused a contact as a palm at the very moment a bar was
+   * being drawn, and nothing else in the event says which it was.
+   */
+  const pressureOf = (ev) => {
+    const size = ev.width && ev.height ? ` ${Math.round(ev.width)}x${Math.round(ev.height)}` : "";
+    return `${typeof ev.pressure === "number" ? ev.pressure.toFixed(2) : "?"}/${ev.buttons ?? "?"}${size}`;
+  };
 
   const settings = () => {
     const ink = getSettings()?.ink ?? {};
@@ -93,6 +263,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
       color: ink.color || DEFAULTS.color,
       width: Number(ink.width) > 0 ? Number(ink.width) : DEFAULTS.width,
       pen: ink.pen !== false,
+      palmSize: Number(ink.palmSize) > 0 ? Number(ink.palmSize) : DEFAULTS.palmSize,
     };
   };
 
@@ -119,85 +290,319 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     return layer;
   };
 
-  /** Where a pointer is on the nominal slide, by proportion of the layer's box. */
-  const pointIn = (layer, ev) => {
+  /**
+   * Where the layer is on screen, and how its box maps to the slide.
+   *
+   * Read once, when the stroke begins, and not at every sample. Asking an
+   * element for its rectangle forces the browser to settle the layout of the
+   * page first, and in the editor that page holds the whole deck and its
+   * cells -- while a pen reports its position in coalesced batches, a dozen
+   * samples to the move, each of which was buying a full layout. A thousand
+   * forced layouts a second is not something a tablet forgives, and it is
+   * invisible in a test page with nothing in it, which is why a probe written
+   * on the device found the drawing itself blameless.
+   *
+   * Nothing moves under a hand that is writing, so one reading holds for the
+   * stroke. A window resized mid-stroke would place the rest of that one line
+   * by the old reading, and the next stroke is right again.
+   */
+  const frameOf = (layer) => {
     const rect = layer.getBoundingClientRect();
     if (!(rect.width > 0) || !(rect.height > 0)) return null;
     const box = layer.viewBox.baseVal;
-    return {
-      x: Math.round((((ev.clientX - rect.left) / rect.width) * box.width + Number.EPSILON) * 10) / 10,
-      y: Math.round((((ev.clientY - rect.top) / rect.height) * box.height + Number.EPSILON) * 10) / 10,
-    };
+    return { left: rect.left, top: rect.top, sx: box.width / rect.width, sy: box.height / rect.height };
   };
+
+  /** Where a pointer is on the nominal slide, through that one reading. */
+  const pointIn = (frame, ev) => ({
+    x: Math.round(((ev.clientX - frame.left) * frame.sx + Number.EPSILON) * 10) / 10,
+    y: Math.round(((ev.clientY - frame.top) * frame.sy + Number.EPSILON) * 10) / 10,
+  });
 
   /** Whether this pointer is a drawing one, before anything else reads it. */
   const willDraw = (ev) => {
     // The laser owns the pointer while it is on: two trails from one hand
     // would be nobody's intent, and `l` turns it off on the way here.
     if (blocked()) return false;
+    // Ink belongs to the projection. In the ordinary slide view a pen is a
+    // pointer like any other: it scrolls the pane and selects the text, which
+    // is what one expects of it while writing the document rather than
+    // showing it. That is also what makes it safe for this module never to
+    // cancel an event -- the stylesheet already forbids scrolling, zooming
+    // and selecting on a projected slide, and nowhere else.
+    if (!preview.classList.contains("presenting")) return false;
+    // A hand, not a hand's intention. Read before the mode is consulted,
+    // since the annotation mode is exactly where this used to be missed.
+    if (ev.pointerType === "touch" && Math.max(ev.width || 0, ev.height || 0) >= settings().palmSize) return false;
+    // The annotation mode first, and for every kind of pointer. It is the
+    // switch the button throws, and it means "I am writing with what I am
+    // holding" -- asking it afterwards left the pen out, since the pen was
+    // answered by its own setting and never reached this line.
+    if (penMode) return true;
     if (ev.pointerType === "pen") return settings().pen;
-    return penMode && (ev.pointerType === "mouse" || ev.pointerType === "touch");
+    return false;
+  };
+
+  /**
+   * Open a stroke at this event, or say why not.
+   *
+   * Called by the pointer coming down, and -- when that never arrived -- by
+   * the first movement made in contact. An iPad showed twenty-four movements
+   * of a pen with no stroke under any of them, the hand having landed three
+   * fingers at once a moment earlier: whatever ate that pointerdown, the pen
+   * was plainly writing, and the line it was drawing is recoverable.
+   */
+  const beginStroke = (ev, { overControl = false } = {}) => {
+    if (!willDraw(ev)) {
+      stats.refused += 1;
+      const big = Math.max(ev.width || 0, ev.height || 0) >= settings().palmSize;
+      if (ev.pointerType === "touch" && (big || drawing || Date.now() - lastPenAt < PALM_WINDOW_MS)) {
+        stats.palms += 1;
+        lastRefusal = "palm";
+        trace("palm", ev);
+        // Refused, and nothing more. Cancelling a palm's events was meant to
+        // keep the browser from making a gesture of it, and it is the worst
+        // moment to ask the gesture manager anything: the hand lands a
+        // millisecond before the pen, and the pen's next contact was the one
+        // that went missing. touch-action: none already says, declaratively,
+        // that there is nothing here to pan or pinch.
+        ev.stopPropagation();
+        return false;
+      }
+      lastRefusal = "refused";
+      trace("no", ev);
+      return false;
+    }
+    if (ev.pointerType === "pen") {
+      lastPenAt = Date.now();
+      if (ev.pressure > 0) sawPenPressure = true;
+    }
+    // A pointer coming down is a new stroke, whatever this module believed it
+    // was doing. There is one pointerdown per contact, so a stroke still open
+    // here is one whose end was lost -- iOS takes a gesture back now and then
+    // and does not always say so -- and the pen reuses the same identifier
+    // for the next contact. Guarding on that identifier is what dropped the
+    // bar of a handwritten A: the two diagonals drew, the lift went unheard,
+    // and the bar was refused for being the same pointer as the stroke the
+    // module still thought was running. The orphan is simply abandoned where
+    // it was last seen.
+    if (drawing) {
+      drawing = null;
+      stats.orphans += 1;
+    }
+    const chunk = chunkAt(preview, ev);
+    if (!chunk) {
+      stats.noSlide += 1;
+      lastRefusal = "off-slide";
+      trace("off", ev);
+      return false;
+    }
+    // A link, a cell's editor or a button is still itself: one may want to
+    // follow a link with the pen rather than write over it.
+    // A control is a control for a contact that stays put -- one may want to
+    // follow a link or press a button with the pen. A pointer that is moving
+    // while in contact is writing, whatever it happens to be over, which is
+    // why the rescue below sets `overControl`. The bar of a letter is not
+    // owed to whichever button the projection happens to have put there.
+    const widget = overControl ? null : ev.target.closest?.("a, button, summary, input, textarea, .cm-editor");
+    if (widget) {
+      stats.onWidget += 1;
+      // Named, because this refusal turned out to be the whole bug and I had
+      // taken it for impossible: the bar of a letter landed on something the
+      // module had decided was aimed at rather than written over.
+      lastRefusal = `widget<${widget.tagName.toLowerCase()}${widget.className ? "." + String(widget.className).trim().split(/\s+/).join(".") : ""}>`;
+      trace("widget", ev);
+      return false;
+    }
+    const layer = layerFor(chunk);
+    const frame = frameOf(layer);
+    if (!frame) {
+      stats.noSlide += 1;
+      return false;
+    }
+    const start = pointIn(frame, ev);
+    const { color, width } = settings();
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute("class", "slide-stroke");
+    group.setAttribute("fill", "none");
+    group.setAttribute("stroke", color);
+    group.setAttribute("stroke-width", String(width));
+    group.setAttribute("stroke-linecap", "round");
+    group.setAttribute("stroke-linejoin", "round");
+    const path = document.createElementNS(SVG_NS, "path");
+    // A dot to begin with: a zero-length line, which a round cap draws as a disc.
+    const head = `M ${start.x} ${start.y}`;
+    path.setAttribute("d", `${head} L ${start.x} ${start.y}`);
+    group.appendChild(path);
+    layer.appendChild(group);
+    drawing = { layer, group, path, frame, committed: head, previous: start, segments: 0, pointerId: ev.pointerId, chunk };
+    stats.started += 1;
+    trace("draw", ev);
+    if (!strokes.has(chunk)) strokes.set(chunk, []);
+    strokes.get(chunk).push(group);
+    // No pointer capture, deliberately. It was never needed: these listeners
+    // sit on the pane, which covers the whole screen while projecting, so a
+    // stroke that wanders off the slide is heard all the same. And it is the
+    // last mechanism in this module that could explain what an iPad's own log
+    // shows -- every stroke that works is followed by its capture being
+    // released, and the pen contact that should come next is not delivered at
+    // all, neither accepted nor refused.
+    // Not preventDefault. The slide already tells the browser what it may do
+    // with a touch -- touch-action: none, user-select: none -- declaratively,
+    // before any event is dispatched. Cancelling the events on top of that is
+    // how one asks the gesture manager to arbitrate, and an iPad delivered
+    // the first contact of a letter and then nothing: the second was neither
+    // accepted nor refused, it never arrived. Everything this module needs is
+    // had by listening.
+    ev.stopPropagation();
+    return true;
   };
 
   const onPointerDown = (ev) => {
-    if (!willDraw(ev) || drawing) return;
-    const chunk = chunkOf(ev.target);
-    if (!chunk) return;
-    // A link, a cell's editor or a button is still itself: one may want to
-    // follow a link with the pen rather than write over it.
-    if (ev.target.closest?.("a, button, summary, input, textarea, .cm-editor")) return;
-    const layer = layerFor(chunk);
-    const start = pointIn(layer, ev);
-    if (!start) return;
-    const { color, width } = settings();
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", color);
-    path.setAttribute("stroke-width", String(width));
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-    path.setAttribute("d", pathOf([start]));
-    layer.appendChild(path);
-    drawing = { layer, path, points: [start], pointerId: ev.pointerId, chunk };
-    if (!strokes.has(chunk)) strokes.set(chunk, []);
-    strokes.get(chunk).push(path);
-    // The pane captures, not the layer: the layer takes no pointer events, and
-    // a stroke that leaves the slide must still end on this pointer.
-    try {
-      preview.setPointerCapture(ev.pointerId);
-    } catch {
-      /* a pointer that cannot be captured still draws, it just may be lost */
-    }
-    ev.preventDefault();
-    ev.stopPropagation();
+    stats.down += 1;
+    stats.kinds.add(ev.pointerType || "?");
+    const started = beginStroke(ev);
+    record("d", ev, started ? " draw" : ` ${lastRefusal}`);
   };
 
   const onPointerMove = (ev) => {
-    if (!drawing || ev.pointerId !== drawing.pointerId) return;
+    if (ev.pointerType === "pen") {
+      lastPenAt = Date.now();
+      if (ev.pressure > 0) sawPenPressure = true;
+    }
+    // The palm again, dragging across the glass beside the pen.
+    if (ev.pointerType === "touch" && !penMode && (drawing || Date.now() - lastPenAt < PALM_WINDOW_MS)) {
+      ev.stopPropagation();
+      return;
+    }
+    if (!drawing || ev.pointerId !== drawing.pointerId) {
+      // A pen moving with no stroke under it: the contact was refused, or its
+      // start never reached us. Counted either way, since it is the one fact
+      // that separates "the browser kept the movements" from "we dropped
+      // them" -- and then rescued, if the pen is really in contact. Pressure
+      // or a pressed button is what tells writing from hovering; a pen held
+      // above the glass reports neither.
+      if (ev.pointerType !== "pen") return;
+      // A pen reports its movements while it hovers, and iPadOS gives the
+      // hovering pen one identifier and every contact a fresh one -- 58 hover
+      // moves between two letters, measured. Those are not strays, they are a
+      // pen on its way somewhere, and counting them as anomalies sent this
+      // investigation down a false trail for a day.
+      const touching = ev.pressure > 0 || (ev.buttons & 1) === 1;
+      if (!touching && !(penMode && !sawPenPressure)) return;
+      stats.strayMoves += 1;
+      record("m", ev, " stray");
+      trace("rescue", ev);
+      if (!beginStroke(ev, { overControl: true })) return;
+      stats.rescued += 1;
+    }
     // Every sample the browser held back, or the event itself where that is
     // not offered: a fast stroke is reported once a frame, and a line drawn
     // through one point a frame is a polygon.
     const samples = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [ev];
     for (const sample of samples.length ? samples : [ev]) {
-      const point = pointIn(drawing.layer, sample);
-      if (point) drawing.points.push(point);
+      const point = pointIn(drawing.frame, sample);
+      // A sample the hand did not really move to is a sample that costs a
+      // segment and shows as a thicker spot where the pen hesitated.
+      if (Math.abs(point.x - drawing.previous.x) < 0.5 && Math.abs(point.y - drawing.previous.y) < 0.5) continue;
+      drawing.committed += segmentTo(drawing.previous, point);
+      drawing.previous = point;
+      drawing.segments += 1;
+      drawing.samples = (drawing.samples || 0) + 1;
+      if (drawing.segments >= SEGMENT_CAP) {
+        // This piece is finished where the hand is; the next one starts there.
+        drawing.path.setAttribute("d", drawing.committed);
+        const next = document.createElementNS(SVG_NS, "path");
+        drawing.group.appendChild(next);
+        drawing.path = next;
+        drawing.committed = `M ${point.x} ${point.y}`;
+        drawing.segments = 0;
+      }
     }
-    drawing.path.setAttribute("d", pathOf(drawing.points));
-    ev.preventDefault();
+    drawing.path.setAttribute("d", `${drawing.committed} L ${drawing.previous.x} ${drawing.previous.y}`);
+    record("m", ev);
   };
 
   const onPointerUp = (ev) => {
-    if (!drawing || ev.pointerId !== drawing.pointerId) return;
-    try {
-      preview.releasePointerCapture(ev.pointerId);
-    } catch {
-      /* already released with the pointer itself */
-    }
+    if (ev.type === "pointercancel") stats.cancel += 1;
+    else stats.up += 1;
+    const mine = drawing && ev.pointerId === drawing.pointerId;
+    record(ev.type === "pointercancel" ? "X" : "u", ev, mine ? ` ${drawing.samples || 0}pts` : " stray");
+    trace(`${ev.type === "pointercancel" ? "cancel" : "up"}${mine ? `(${drawing.samples || 0})` : ""}`, ev);
+    if (!mine) return;
     drawing = null;
     lastDrawEnd = Date.now();
   };
 
+  /**
+   * The capture changing hands. Counted, and nothing more.
+   *
+   * It used to end the stroke in progress, which was wrong twice over. The
+   * event is delivered asynchronously, so the release that follows a stroke's
+   * own pointerup can arrive *after* the next stroke has begun -- and a pen
+   * reuses one identifier for every contact, so the echo of the finished
+   * stroke killed the fresh one. That is the bar of a handwritten A, drawn
+   * straight after the two diagonals and lost every time, while the same bar
+   * drawn a moment later was fine.
+   *
+   * And losing a capture does not end anything by itself: the events keep
+   * coming, to the element under the pen rather than the one that captured
+   * it, and this module listens on the pane above both. A stroke that really
+   * is over ends on its pointerup, its pointercancel, or -- if neither ever
+   * comes -- on the next pointer coming down, which abandons it.
+   */
+  const onLostCapture = (ev) => {
+    stats.lost += 1;
+    record("L", ev);
+  };
+
+  /**
+   * The Scribble guard.
+   *
+   * iPadOS watches every Pencil stroke to decide whether it is handwriting to
+   * be turned into text, and while it deliberates it withholds the pen's
+   * pointer events -- the first stroke of a letter arrives, the next one does
+   * not arrive at all, and a moment later writing works again. A finger meets
+   * none of that machinery, which is why a finger always worked here and a
+   * pen did not. Turning Scribble off in the tablet's settings cures it
+   * entirely; this is what spares one from having to.
+   *
+   * A non-passive `touchmove` whose default is cancelled stops the events
+   * being swallowed -- the workaround accepted on Apple's own forum, against
+   * a WebKit bug of the same era. Only for stylus touches: a finger must keep
+   * its gestures, and the panorama is left alone altogether since a touch
+   * there scrolls a deck rather than writing on it.
+   */
+  const onTouchMove = (ev) => {
+    if (preview.classList.contains("panorama")) return;
+    const touches = ev.changedTouches ? Array.prototype.slice.call(ev.changedTouches) : [];
+    // `touchType` is WebKit's own, and the only place a touch says it came
+    // from a pencil. Elsewhere it is undefined and nothing is cancelled.
+    if (!touches.some((touch) => touch.touchType === "stylus")) return;
+    if (ev.cancelable) ev.preventDefault();
+  };
+  /**
+   * A stroke that wanders off the pane is still a stroke.
+   *
+   * This is what pointer capture used to buy, and it is bought here instead
+   * by listening wider while a stroke is open: the window hears what the pane
+   * no longer does, and nothing is asked of the system. The guard is the
+   * stroke itself -- with none open, these listeners do nothing at all.
+   */
+  const onWindowMove = (ev) => {
+    if (drawing && ev.pointerId === drawing.pointerId && ev.target !== preview && !preview.contains(ev.target)) onPointerMove(ev);
+  };
+  const onWindowUp = (ev) => {
+    if (drawing && ev.pointerId === drawing.pointerId && ev.target !== preview && !preview.contains(ev.target)) onPointerUp(ev);
+  };
+  window.addEventListener("pointermove", onWindowMove, true);
+  window.addEventListener("pointerup", onWindowUp, true);
+  window.addEventListener("pointercancel", onWindowUp, true);
+
+  preview.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
+
   preview.addEventListener("pointerdown", onPointerDown, true);
+  preview.addEventListener("lostpointercapture", onLostCapture, true);
   preview.addEventListener("pointermove", onPointerMove, true);
   preview.addEventListener("pointerup", onPointerUp, true);
   preview.addEventListener("pointercancel", onPointerUp, true);
@@ -214,6 +619,20 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
      */
     justDrew: () => Date.now() - lastDrawEnd < 400,
     isOn: () => penMode,
+    /** A stroke is being written right now. */
+    isDrawing: () => Boolean(drawing),
+    /** A reading of what the pen did, for slides.inkDebug. */
+    stats: () => ({ ...stats, kinds: [...stats.kinds].join("/"), events: stats.events.join(" "), log: stats.log.join("\n") }),
+    /** The stream, cleared, so one letter can be read on its own. */
+    clearLog: () => {
+      stats.log.length = 0;
+      stats.events.length = 0;
+      logStart = 0;
+      // The counters too: a line that counts a whole session beside a log
+      // that starts here is two different stories told as one.
+      for (const key of ["down", "started", "orphans", "up", "cancel", "lost", "noSlide", "onWidget", "refused", "palms", "strayMoves", "rescued"])
+        stats[key] = 0;
+    },
     toggle: () => {
       penMode = !penMode;
       return penMode;
@@ -224,9 +643,10 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     /** The last stroke of this slide, taken back. */
     undo: (chunk) => {
       const stack = chunk && strokes.get(chunk);
-      const path = stack?.pop();
-      if (path) path.remove();
-      return Boolean(path);
+      const stroke = stack?.pop();
+      // The whole stroke, however many pieces it was written in.
+      if (stroke) stroke.remove();
+      return Boolean(stroke);
     },
     /** This slide, wiped. */
     clearSlide: (chunk) => {
@@ -238,7 +658,12 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     },
     hasInk: (chunk) => Boolean(chunk?.querySelector?.(":scope > svg.slide-ink")?.firstChild),
     destroy: () => {
+      window.removeEventListener("pointermove", onWindowMove, true);
+      window.removeEventListener("pointerup", onWindowUp, true);
+      window.removeEventListener("pointercancel", onWindowUp, true);
+      preview.removeEventListener("touchmove", onTouchMove, { capture: true });
       preview.removeEventListener("pointerdown", onPointerDown, true);
+      preview.removeEventListener("lostpointercapture", onLostCapture, true);
       preview.removeEventListener("pointermove", onPointerMove, true);
       preview.removeEventListener("pointerup", onPointerUp, true);
       preview.removeEventListener("pointercancel", onPointerUp, true);

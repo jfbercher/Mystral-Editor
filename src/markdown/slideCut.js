@@ -509,6 +509,31 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
     cutAtHeading: Number.isFinite(cutLevel) ? Math.max(0, Math.min(6, Math.trunc(cutLevel))) : 0,
     marker: MARKERS.includes(String(fm.marker ?? defaults.marker ?? "")) ? String(fm.marker ?? defaults.marker) : "both",
     ...parseTapZones(fm.tapZones ?? fm.tapzones ?? fm["tap-zones"], defaults.tapZones),
+    // What a pen writes with. Written as a block -- `ink: {color, width,
+    // pen}` -- or flat, `inkColor` beside `laserColor`, since a deck that
+    // sets one of those reaches for the other the same way. The width is in
+    // pixels of the nominal slide, unlike the laser's, because a stroke is
+    // part of the slide and travels with it.
+    ink: (() => {
+      const block = (fm.ink && typeof fm.ink === "object" && fm.ink) || {};
+      const base = (defaults.ink && typeof defaults.ink === "object" && defaults.ink) || {};
+      const penSet = block.pen ?? fm.inkPen ?? fm.inkpen ?? fm["ink-pen"] ?? base.pen;
+      return {
+        color: text(block.color, fm.inkColor, fm.inkcolor, fm["ink-color"], base.color) || "#e03131",
+        width: pick(block.width, fm.inkWidth, fm.inkwidth, fm["ink-width"], base.width) ?? 4,
+        // The pen writes unless a deck says it should navigate instead, and
+        // `off` or `no` says that as plainly as `false`.
+        pen: !(penSet === false || /^(false|off|no|none)$/i.test(String(penSet ?? ""))),
+        palmSize: pick(block.palmSize, fm.inkPalmSize, fm.inkpalmsize, fm["ink-palm-size"], base.palmSize) ?? 90,
+      };
+    })(),
+    // The panel of numbers over a projection, for working out why a pen
+    // behaves badly on a device that has no console.
+    inkDebug: (() => {
+      const wanted = fm.inkDebug ?? fm.inkdebug ?? fm["ink-debug"] ?? defaults.inkDebug;
+      if (wanted === undefined || wanted === null || wanted === false) return false;
+      return !/^(false|off|no|none)$/i.test(String(wanted));
+    })(),
     ...(() => {
       const t = parseTransition(fm.transition ?? defaults.transition);
       return { transition: t.name, transitionMs: t.ms };

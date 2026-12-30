@@ -386,7 +386,18 @@ export const DEFAULT_CONFIG = {
     // stylus and never written on: the annotation mode, `a`, then lets the
     // mouse or a finger draw instead. Nothing is saved yet -- strokes live on
     // the slides of this session.
-    ink: { color: "#e03131", width: 4, pen: true },
+    //
+    // `palmSize` is how wide a touch has to be, in screen pixels, before it
+    // is a hand resting rather than a hand writing. Measured on an iPad: a
+    // fingertip is around 63, a palm 125 to 146, a pen tip 1. It matters most
+    // in the annotation mode, where touches are allowed to draw at all.
+    ink: { color: "#e03131", width: 4, pen: true, palmSize: 90 },
+    // A panel of numbers over the projection, for working out why a pen
+    // behaves badly on a device that has no console. It says what the pen's
+    // events were, what became of them, and what the deck's own machinery was
+    // doing between two strokes. Set it in a deck's own `slides:` block while
+    // investigating, and take it out afterwards.
+    inkDebug: false,
     // The margin inside a slide, as a CSS padding shorthand: one value for
     // all four sides, two for vertical and horizontal, four for top, right,
     // bottom, left. "32px 56px" keeps the sides and gives back a third of the

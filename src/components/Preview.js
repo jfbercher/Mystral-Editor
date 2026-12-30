@@ -1401,7 +1401,102 @@ const SlideStyles = css`
     border: 0;
     border-radius: 0;
     box-shadow: none;
+    /* Nothing to select while projecting. A pen drawn across a paragraph is
+       read by iOS as a text selection: a word highlights, the copy and look
+       up menu opens over the slide, and the gesture recognizer that decided
+       all that was holding the pointer events the stroke needed. The laser
+       has the same quarrel with a trackpad drag; here the cure is to say
+       plainly that a slide under projection is a picture, not a text to
+       select. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
+  /* And no gesture of the browser's own on a slide being written on: a double
+     tap would zoom, which on a deck means two slides in a row doing something
+     unintended. The panorama is left out of this -- there, a touch that starts
+     on a thumbnail has to be able to scroll the deck. */
+  &.presenting:not(.panorama),
+  &.presenting:not(.panorama) > html-chunk {
+    touch-action: none;
+  }
+  /* The panel slides.inkDebug asks for. Selectable and scrollable, unlike
+     everything else under projection: its whole purpose is to be copied out
+     of a tablet that has no console. */
+  &.presenting > .ink-probe {
+    position: fixed;
+    left: 8px;
+    top: 8px;
+    z-index: 2147482500;
+    max-width: min(94vw, 760px);
+    max-height: 46vh;
+    overflow: auto;
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.84);
+    color: #fff;
+    font:
+      11px/1.35 ui-monospace,
+      Menlo,
+      monospace;
+    white-space: pre-wrap;
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+    touch-action: auto;
+  }
+  &.presenting > .ink-probe .ink-probe-log {
+    margin: 6px 0 0;
+    font: inherit;
+    white-space: pre-wrap;
+  }
+  &.presenting > .ink-probe .ink-probe-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  &.presenting > .ink-probe button {
+    font: inherit;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+
+  /* The button that turns writing on, for a screen with no keyboard. An
+     Apple Pencil needs none of this -- it announces itself as a pen and
+     writes -- but every other stylus is a touch, which the deck reads as
+     navigation. Low and to the left, away from the corner that ends a talk
+     and from the band that opens the panorama. */
+  &.presenting > .slide-pen-btn {
+    position: fixed;
+    left: 14px;
+    bottom: 14px;
+    z-index: 2147482400;
+    display: block;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid rgba(127, 127, 127, 0.55);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    opacity: 0.45;
+    touch-action: manipulation;
+  }
+  &.presenting > .slide-pen-btn[data-on] {
+    background: #e03131;
+    border-color: #e03131;
+    opacity: 1;
+  }
+  /* Nothing to write on in the panorama. */
+  &.presenting.panorama > .slide-pen-btn {
+    display: none;
+  }
+
   /* The panorama: the whole deck at once, to jump by sight rather than by
      counting. A grid of fixed tracks, each the size of a reduced slide, with
      the slide itself scaled into it from its top-left corner. A scaled box
