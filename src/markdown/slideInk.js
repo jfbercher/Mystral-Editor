@@ -179,13 +179,14 @@ function segmentTo(previous, point) {
 const OWN_UI = ".slide-pen-btn, .slide-pen-palette, .ink-probe";
 
 export function inkOnlyMutations(records) {
-  // The debug panel belongs here too, and badly needed to: it rewrites its
-  // own text four times a second inside the watched pane, and each rewrite
-  // booked a measure of the whole deck. An iPad reported 256 measures and
-  // three and a half seconds of blocking layout in one session of writing --
-  // the instrument perturbing the thing it was measuring, and perturbing it
-  // in exactly the way the bug under investigation looks like.
-  const OURS = "svg.slide-ink, .ink-probe";
+  // Everything this module hangs on the pane belongs here too, and badly
+  // needed to: the debug panel rewrites its own text four times a second
+  // inside the watched pane, and each rewrite booked a measure of the whole
+  // deck -- an iPad reported 256 measures and three and a half seconds of
+  // blocking layout in one session of writing, the instrument perturbing the
+  // thing it was measuring. Unfolding the palette did the same, once, for
+  // nothing: a drawer opening is not a document changing.
+  const OURS = `svg.slide-ink, ${OWN_UI}`;
   const isInk = (node) => node instanceof Element && (node.matches?.(OURS) || Boolean(node.closest?.(OURS)));
   return records.every((record) => {
     if (record.target instanceof Element && record.target.closest?.(OURS)) return true;

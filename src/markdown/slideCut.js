@@ -282,7 +282,14 @@ export function splitTextForSlides(text, { cutAtHeading = 0, marker = "both" } =
   // headings used to leave them on an empty slide of their own while the
   // content they were meant for went to the next one -- so a centred slide
   // was not centred, and the deck gained a blank page nobody wrote.
-  const bare = (piece) => new RegExp(`^\\n?${MARKER}\\n(?:[ \\t]*%[^\\n]*\\n|[ \\t]*\\n)*$`).test(piece) || new RegExp(`^\\n?${MARKER}\\n*$`).test(piece);
+  // Except when it says what it is. A piece carrying an identifier is a slide
+  // somebody made on purpose -- the blank one the palette's `+` writes, for a
+  // question that was not on any slide -- and folding it away gave its name
+  // to the slide below, which the deck then jumped to instead.
+  const named = /^[ \t]*%[ \t]*id[ \t]*:/im;
+  const bare = (piece) =>
+    !named.test(piece) &&
+    (new RegExp(`^\\n?${MARKER}\\n(?:[ \\t]*%[^\\n]*\\n|[ \\t]*\\n)*$`).test(piece) || new RegExp(`^\\n?${MARKER}\\n*$`).test(piece));
   const out = [];
   let pending = "";
   for (const part of parts) {

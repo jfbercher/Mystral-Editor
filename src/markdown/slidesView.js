@@ -587,7 +587,7 @@ function inCellEditor() {
  * Turn `preview` into a strip of slides, and keep it measured.
  * @returns {() => void} a cleanup that undoes everything it set.
  */
-export function attachSlideView(preview, getSettings = () => null, { identify = null, onInk = null, savedInk = null } = {}) {
+export function attachSlideView(preview, getSettings = () => null, { identify = null, onInk = null, savedInk = null, addSlide = null } = {}) {
   if (!preview) return () => {};
 
   /**
@@ -1549,10 +1549,52 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
       buildPalette();
     });
     actions.appendChild(rubber);
+    if (addSlide) act("\u002B", "Add a blank slide after this one", addBlankSlide);
     act("\u21B6", "Take back the last stroke on this slide", () => ink.undo(slides()[slide] ?? null));
     act("\u2715", "Wipe this slide's ink", () => ink.clearSlide(slides()[slide] ?? null));
 
     palette.append(colours, widths, actions);
+  };
+
+  /**
+   * A blank slide, after the one being shown.
+   *
+   * The document is written into, so the deck re-renders and every element
+   * is replaced -- which the ink survives only on slides that have names. So
+   * the annotated ones are named first, if any still lack one, and the
+   * writing of the new slide waits for that to have landed. The new slide is
+   * born named, and the deck moves to it as soon as it appears.
+   */
+  const addBlankSlide = () => {
+    if (!addSlide) return;
+    const write = () => {
+      const made = addSlide({ nextEl: slides()[slide + 1] ?? null });
+      if (made?.id) goToId = made.id;
+    };
+    const unnamed = slides().filter((el) => ink.hasInk(el) && !el.dataset.slideId);
+    if (unnamed.length && identify) {
+      afterNames = write;
+      nameAnnotatedSlides();
+      // Nothing was written after all -- do not leave the errand hanging.
+      if (!pendingInk) {
+        afterNames = null;
+        write();
+      }
+      return;
+    }
+    write();
+  };
+
+  /** The slide just created, once the render has produced it. */
+  const followNewSlide = () => {
+    if (!goToId) return;
+    const index = slides().findIndex((el) => el.dataset.slideId === goToId);
+    if (index < 0) return;
+    goToId = null;
+    preview.dataset.slideDir = index >= slide ? "next" : "prev";
+    slide = index;
+    fragment = 0;
+    schedule();
   };
 
   const openPalette = () => {
@@ -1727,6 +1769,10 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
    */
   let pendingInk = null;
   let pendingTimer = 0;
+  /** What to do once the names are written and the ink is back on the slides. */
+  let afterNames = null;
+  /** The slide to go to when it appears: a slide that does not exist yet. */
+  let goToId = null;
 
   /**
    * What was drawn, handed to whoever keeps it.
@@ -1789,6 +1835,9 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     currentInk = ink.snapshot("id");
     inkLaid = true;
     publishInk();
+    const errand = afterNames;
+    afterNames = null;
+    errand?.();
   };
 
   const nameAnnotatedSlides = () => {
@@ -2031,6 +2080,14 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     if (present.parentNode !== preview || preview.firstChild !== present) {
       preview.insertBefore(present, preview.firstChild);
     }
+    // And everything else this view hangs on the pane. A full render empties
+    // the pane of its children, which is why the button above is put back on
+    // every mutation -- the write button, its palette and the debug panel
+    // live there too, and writing a slide into the document took them away
+    // at the very moment one had just used them.
+    for (const control of [penBtn, palette, probe]) {
+      if (control && control.parentNode !== preview) preview.appendChild(control);
+    }
   };
 
   const mutationObserver = new MutationObserver((records) => {
@@ -2040,6 +2097,7 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     // A render has just happened -- which is what we were waiting for.
     if (pendingInk) layInkBack();
     else keepInkThroughRender();
+    followNewSlide();
     keepControls();
     settled();
   });

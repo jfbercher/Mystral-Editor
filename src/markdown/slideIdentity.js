@@ -28,6 +28,38 @@
  * the ink is laid back on the slides afterwards.
  */
 
+/**
+ * A blank slide, written after the one being shown.
+ *
+ * For the moment in a talk when the question asked is not on any slide and
+ * the answer wants a clean surface: a page to write on, in the deck, where
+ * it will still be tonight. It is born with a name of its own, so the ink
+ * drawn on it has something to hold on to from the first stroke.
+ *
+ * Placed just before the next slide begins, or at the end of the document
+ * when there is no next. The next slide's own first line says where that is,
+ * the same way `assignSlideIds` finds a slide it is about to name: the chunk
+ * records were made before this transaction and cannot be trusted about
+ * lines, only about text.
+ */
+export function insertSlideAfter({ view, chunks, nextEl, marker = "+++" }) {
+  const doc = view.state.doc;
+  const id = freshId();
+  const body = `${marker}\n\n% id: ${id}\n\n`;
+  const next = recordFor(nextEl, chunks);
+  let at = doc.length;
+  if (next) {
+    const text = (next.text ?? "").replace(/^[ \t]*\n+/, "");
+    const line = alignedStart(view, next.startLine, text.split("\n")[0] ?? "");
+    if (line) at = doc.line(line).from;
+  }
+  // A document that does not end in a newline would otherwise have the
+  // marker run on from its last word.
+  const prefix = at === doc.length && !/\n$/.test(doc.toString().slice(-1)) ? "\n\n" : "";
+  view.dispatch({ changes: { from: at, insert: prefix + body } });
+  return { id };
+}
+
 /** A name no two slides will share. */
 function freshId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
