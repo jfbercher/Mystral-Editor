@@ -97,6 +97,24 @@ const STEP = 2;
 const SMOOTH = 0.45;
 
 /**
+ * A path's coordinates, moved.
+ *
+ * Every command this module writes -- M, Q, L -- takes absolute pairs, so
+ * the numbers alternate x, y, x, y and the offset is added by counting. The
+ * alternative was to leave a translation on the group and teach the file,
+ * the export and the printer a new word; a stroke is its trajectory, and
+ * moving it means moving the trajectory.
+ */
+export function shiftPath(d, dx, dy) {
+  let even = true;
+  return String(d ?? "").replace(/-?\d+(?:\.\d+)?/g, (n) => {
+    const moved = Number(n) + (even ? dx : dy);
+    even = !even;
+    return String(Math.round(moved));
+  });
+}
+
+/**
  * The slide an event happened on.
  *
  * Not from the event's target alone. A captured pointer is retargeted to the
@@ -239,6 +257,21 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
    * the only way to erase is to say so.
    */
   let eraseMode = false;
+  /**
+   * Choosing strokes rather than making them.
+   *
+   * A rectangle drawn with the tool on selects every stroke it encloses --
+   * enclosed and not merely touched, so that half of a neighbouring word is
+   * never carried off -- and a drag inside it moves them together. The move
+   * is written into the trajectories when the hand lets go: the file keeps
+   * saying that a stroke is where it was drawn, and nothing downstream has
+   * to learn what a transform is.
+   */
+  let selectMode = false;
+  /** { chunk, layer, frame, rect, groups } while something is picked out. */
+  let picked = null;
+  /** { kind, pointerId, from, origin } while the hand is drawing or moving it. */
+  let dragging = null;
   /** What the pen did, for the panel slides.inkDebug puts on a projection. */
   const stats = {
     down: 0,
@@ -438,7 +471,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     // kind of pointer. Nothing to configure and nothing to turn on: a tool
     // held upside down says what it is for.
     if (ev.pointerType === "eraser") return true;
-    if (penMode) return true;
+    if (penMode || eraseMode || selectMode) return true;
     if (ev.pointerType === "pen") return settings().pen;
     return false;
   };
@@ -525,6 +558,20 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       ev.stopPropagation();
       return true;
     }
+    if (selectMode && frame) {
+      const at = rawPointIn(frame, ev);
+      if (picked && picked.chunk === chunk && within(at, picked.rect)) {
+        // Inside the rectangle the hand is carrying, not drawing.
+        dragging = { kind: "move", pointerId: ev.pointerId, from: at, dx: 0, dy: 0 };
+      } else {
+        clearSelection();
+        dragging = { kind: "rect", pointerId: ev.pointerId, from: at, chunk, layer, frame };
+        showRect(layer, tidy(at, at));
+      }
+      trace(dragging.kind === "move" ? "carry" : "pick", ev);
+      ev.stopPropagation();
+      return true;
+    }
     if (!frame) {
       stats.noSlide += 1;
       return false;
@@ -605,6 +652,81 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     return null;
   };
 
+  /** Where a stroke lies, in the coordinates it was drawn in. */
+  const boxOf = (group) => {
+    let box = null;
+    for (const path of group.querySelectorAll("path")) {
+      let b = null;
+      try {
+        b = path.getBBox();
+      } catch {
+        continue;
+      }
+      if (!b || (!b.width && !b.height)) continue;
+      box = box
+        ? {
+            x0: Math.min(box.x0, b.x),
+            y0: Math.min(box.y0, b.y),
+            x1: Math.max(box.x1, b.x + b.width),
+            y1: Math.max(box.y1, b.y + b.height),
+          }
+        : { x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height };
+    }
+    return box;
+  };
+
+  const inside = (box, rect) => box && box.x0 >= rect.x0 && box.x1 <= rect.x1 && box.y0 >= rect.y0 && box.y1 <= rect.y1;
+  const within = (point, rect) => point.x >= rect.x0 && point.x <= rect.x1 && point.y >= rect.y0 && point.y <= rect.y1;
+  const tidy = (a, b) => ({ x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) });
+
+  /** The dashed rectangle itself, which lives in the layer like the ink does. */
+  const showRect = (layer, rect) => {
+    let box = layer.querySelector(":scope > rect.slide-select");
+    if (!box) {
+      box = document.createElementNS(SVG_NS, "rect");
+      box.setAttribute("class", "slide-select");
+      box.setAttribute("fill", "rgba(25,113,208,0.08)");
+      box.setAttribute("stroke", "#1971c2");
+      box.setAttribute("stroke-width", "2");
+      box.setAttribute("stroke-dasharray", "8 6");
+      layer.appendChild(box);
+    }
+    box.setAttribute("x", String(rect.x0));
+    box.setAttribute("y", String(rect.y0));
+    box.setAttribute("width", String(Math.max(0, rect.x1 - rect.x0)));
+    box.setAttribute("height", String(Math.max(0, rect.y1 - rect.y0)));
+    return box;
+  };
+
+  /** Nothing chosen, nothing drawn to say so. */
+  const clearSelection = () => {
+    if (!picked) return;
+    picked.layer?.querySelector(":scope > rect.slide-select")?.remove();
+    for (const group of picked.groups) group.removeAttribute("data-selected");
+    picked = null;
+  };
+
+  /** What the rectangle encloses, marked. */
+  const chooseIn = (chunk, layer, frame, rect) => {
+    const groups = Array.prototype.slice.call(layer.querySelectorAll("g.slide-stroke")).filter((group) => inside(boxOf(group), rect));
+    for (const group of groups) group.setAttribute("data-selected", "1");
+    picked = { chunk, layer, frame, rect, groups };
+    showRect(layer, rect);
+    return groups.length;
+  };
+
+  /** The move, written into the trajectories so that nothing else has to know. */
+  const dropSelection = (dx, dy) => {
+    if (!picked || (!dx && !dy)) return;
+    for (const group of picked.groups) {
+      group.removeAttribute("transform");
+      for (const path of group.querySelectorAll("path")) path.setAttribute("d", shiftPath(path.getAttribute("d"), dx, dy));
+    }
+    picked.rect = { x0: picked.rect.x0 + dx, y0: picked.rect.y0 + dy, x1: picked.rect.x1 + dx, y1: picked.rect.y1 + dy };
+    showRect(picked.layer, picked.rect);
+    onChange?.();
+  };
+
   /** The eraser passing over: whatever it touches goes, whole strokes at a time. */
   const rubOut = (chunk, point) => {
     const group = strokeUnder(chunk, point, settings().eraser);
@@ -629,6 +751,24 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     if (erasing && ev.pointerId === erasing.pointerId) {
       const samples = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [ev];
       for (const sample of samples.length ? samples : [ev]) rubOut(erasing.chunk, rawPointIn(erasing.frame, sample));
+      return;
+    }
+    if (dragging && ev.pointerId === dragging.pointerId) {
+      if (dragging.kind === "rect") {
+        const at = rawPointIn(dragging.frame, ev);
+        showRect(dragging.layer, tidy(dragging.from, at));
+      } else if (picked) {
+        // Shown with a transform while the hand holds it, written into the
+        // trajectories when it lets go: moving is cheap to watch and exact
+        // to keep.
+        const at = rawPointIn(picked.frame, ev);
+        dragging.dx = at.x - dragging.from.x;
+        dragging.dy = at.y - dragging.from.y;
+        const move = `translate(${dragging.dx} ${dragging.dy})`;
+        for (const group of picked.groups) group.setAttribute("transform", move);
+        picked.layer.querySelector(":scope > rect.slide-select")?.setAttribute("transform", move);
+      }
+      ev.stopPropagation();
       return;
     }
     if (ev.pointerType === "pen") {
@@ -702,6 +842,27 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       // one. Without this, a rub short enough for iOS to call it a tap turned
       // the page -- which is why it happened sometimes and not always.
       lastDrawEnd = Date.now();
+    }
+    if (dragging && ev.pointerId === dragging.pointerId) {
+      const held = dragging;
+      dragging = null;
+      if (held.kind === "rect") {
+        const rect = tidy(held.from, rawPointIn(held.frame, ev));
+        const thin = rect.x1 - rect.x0 < 6 && rect.y1 - rect.y0 < 6;
+        // A tap rather than a rectangle: it chooses nothing, and says so by
+        // leaving nothing on the slide.
+        if (thin || !chooseIn(held.chunk, held.layer, held.frame, rect)) {
+          held.layer.querySelector(":scope > rect.slide-select")?.remove();
+          picked = null;
+        }
+      } else if (picked) {
+        picked.layer.querySelector(":scope > rect.slide-select")?.removeAttribute("transform");
+        dropSelection(held.dx, held.dy);
+      }
+      // Choosing and carrying are work on the slide, like erasing: the tap
+      // that ends them must not also turn the page.
+      lastDrawEnd = Date.now();
+      return;
     }
     if (ev.type === "pointercancel") stats.cancel += 1;
     else stats.up += 1;
@@ -809,8 +970,22 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     isErasing: () => eraseMode,
     setErasing: (on) => {
       eraseMode = Boolean(on);
+      if (eraseMode) {
+        selectMode = false;
+        clearSelection();
+      }
       return eraseMode;
     },
+    isSelecting: () => selectMode,
+    setSelecting: (on) => {
+      selectMode = Boolean(on);
+      if (selectMode) eraseMode = false;
+      else clearSelection();
+      return selectMode;
+    },
+    /** How many strokes the rectangle holds, for whoever wants to say so. */
+    pickedCount: () => (picked ? picked.groups.length : 0),
+    dropSelection: clearSelection,
     /** What the palette offers, and what is in force. */
     style: () => settings(),
     /** The colour picked by hand, if one was: the deck's own is not it. */
@@ -821,7 +996,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       if (width !== undefined) chosen.width = Number(width) > 0 ? Number(width) : null;
     },
     /** A stroke is being written -- or rubbed out -- right now. */
-    isDrawing: () => Boolean(drawing || erasing),
+    isDrawing: () => Boolean(drawing || erasing || dragging),
     /**
      * The ink of every slide, as something that can be written down.
      *
@@ -852,6 +1027,9 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     /** The same, put back. What a slide already carries is replaced. */
     restore: (data, by = "id") => {
       if (!data || typeof data !== "object") return 0;
+      // Whatever was picked out was picked out of strokes that are about to
+      // be replaced: the rectangle would be pointing at nothing.
+      clearSelection();
       const chunks = Array.prototype.slice.call(preview.querySelectorAll(":scope > html-chunk"));
       let laid = 0;
       chunks.forEach((chunk, index) => {

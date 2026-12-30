@@ -1553,6 +1553,14 @@ const SlideStyles = css`
     outline-offset: 2px;
   }
 
+  /* What the rectangle holds, said around the strokes rather than on them:
+     a halo leaves the ink the colour it was drawn in, and a hand that has
+     just picked out three words needs to see which three, not a recolouring
+     of them. */
+  &.presenting html-chunk svg.slide-ink g.slide-stroke[data-selected] {
+    filter: drop-shadow(0 0 3px rgba(25, 113, 208, 0.9));
+  }
+
   /* Nothing to write on in the panorama. */
   &.presenting.panorama > .slide-pen-btn,
   &.presenting.panorama > .slide-pen-palette {

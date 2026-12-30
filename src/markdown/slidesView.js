@@ -1381,6 +1381,7 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
       ev.preventDefault();
       laser.toggle();
       if (laser.isOn()) ink.off();
+      showTool();
     } else if (ev.key === "a" || ev.key === "A") {
       // `a` for annotate. A pen writes without asking for it; this is what
       // lets a mouse or a finger write too, on a machine with no pen and for
@@ -1431,18 +1432,43 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
    */
   let penBtn = null;
 
+  /**
+   * The button wears the tool.
+   *
+   * Four of them answer the same pointer now -- writing, the eraser, the
+   * laser, the rectangle -- and the one thing a hand needs to know at any
+   * moment is which. The palette says it too, but the palette is folded away
+   * most of the time, and the button never is.
+   */
+  const TOOL_FACE = {
+    laser: ["\u2609", "The laser is pointing \u2014 tap for the palette"],
+    select: ["\u2B1A", "Picking strokes out with a rectangle \u2014 tap for the palette"],
+    erase: ["\u232B", "The eraser is in hand \u2014 tap for the palette"],
+    write: ["\u270E", "Write on the slide \u2014 tap for the palette"],
+  };
+  const showTool = () => {
+    if (!penBtn) return;
+    const tool = laser.isOn() ? "laser" : ink.isSelecting() ? "select" : ink.isErasing() ? "erase" : "write";
+    const [face, says] = TOOL_FACE[tool];
+    penBtn.textContent = face;
+    penBtn.title = says;
+    penBtn.dataset.tool = tool;
+  };
+
   const toggleInk = () => {
     if (ink.toggle()) laser.off();
     if (ink.isOn()) preview.dataset.slideInk = "1";
     else delete preview.dataset.slideInk;
     if (penBtn) penBtn.toggleAttribute("data-on", ink.isOn());
+    if (palette) buildPalette();
+    showTool();
   };
 
   /**
    * The palette: colour, weight, undo and wipe, within a thumb's reach.
    *
-   * Unfolded by a long press on the write button, which keeps its tap for
-   * turning writing on and off. The two keys that do the same work, `z` and
+   * Unfolded by the pen button, which does nothing else: writing is a switch
+   * in here, among the tools it is now one of. The two keys that do the same work, `z` and
    * `e`, ask for a keyboard a tablet has not got -- so on the very device
    * where one writes by hand, taking back a stroke was impossible until now.
    * That, rather than the colours, is what this is for.
@@ -1472,10 +1498,15 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
       dot.addEventListener("click", (ev) => {
         ev.stopPropagation();
         ink.setStyle({ color: colour });
-        // Reaching for a colour is asking to write, not to go on erasing --
-        // unless the laser is what is pointing, which simply changes colour.
-        if (!laser.isOn()) ink.setErasing(false);
+        // Reaching for a colour is asking to write, not to go on erasing or
+        // choosing -- unless the laser is what is pointing, which simply
+        // changes colour.
+        if (!laser.isOn()) {
+          ink.setErasing(false);
+          ink.setSelecting(false);
+        }
         buildPalette();
+        showTool();
       });
       colours.appendChild(dot);
     }
@@ -1534,21 +1565,59 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
         penBtn?.removeAttribute("data-on");
       }
       buildPalette();
+      showTool();
     });
     actions.appendChild(beam);
+
+    // Writing, as a switch among its peers. On a tablet the pen writes
+    // whatever this says; it is the finger and the mouse that need letting
+    // in, which is what this turns on -- and what the ring reports.
+    const nib = document.createElement("button");
+    nib.type = "button";
+    nib.className = "slide-pen-act";
+    nib.textContent = TOOL_FACE.write[0];
+    nib.title = "Write with a finger or the mouse too";
+    if (ink.isOn()) nib.setAttribute("data-on", "");
+    nib.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ink.setErasing(false);
+      ink.setSelecting(false);
+      toggleInk();
+    });
+    actions.insertBefore(nib, actions.firstChild);
 
     const rubber = document.createElement("button");
     rubber.type = "button";
     rubber.className = "slide-pen-act";
-    rubber.textContent = "\u25A2";
+    // Not an outlined square: beside the rectangle that picks strokes out,
+    // two outlined squares are one shape asked to mean two things.
+    rubber.textContent = "\u232B";
     rubber.title = "Erase strokes the pen passes over";
     if (ink.isErasing()) rubber.setAttribute("data-on", "");
     rubber.addEventListener("click", (ev) => {
       ev.stopPropagation();
       ink.setErasing(!ink.isErasing());
       buildPalette();
+      showTool();
     });
     actions.appendChild(rubber);
+
+    // Choosing rather than writing: a rectangle takes what it encloses, and
+    // a drag inside it carries the lot. Enclosed and not merely touched, so
+    // that half of a neighbouring word is never carried off.
+    const lasso = document.createElement("button");
+    lasso.type = "button";
+    lasso.className = "slide-pen-act";
+    lasso.textContent = "\u2B1A";
+    lasso.title = "Pick strokes out with a rectangle, and move them";
+    if (ink.isSelecting()) lasso.setAttribute("data-on", "");
+    lasso.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (ink.setSelecting(!ink.isSelecting()) && laser.isOn()) laser.toggle();
+      buildPalette();
+      showTool();
+    });
+    actions.appendChild(lasso);
     if (addSlide) act("\u002B", "Add a blank slide after this one", addBlankSlide);
     act("\u21B6", "Take back the last stroke on this slide", () => ink.undo(slides()[slide] ?? null));
     act("\u2715", "Wipe this slide's ink", () => ink.clearSlide(slides()[slide] ?? null));
@@ -1616,48 +1685,30 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     penBtn = document.createElement("button");
     penBtn.type = "button";
     penBtn.className = "slide-pen-btn";
-    penBtn.title = "Write on the slide";
-    penBtn.textContent = "\u270E";
+    penBtn.title = TOOL_FACE.write[1];
+    penBtn.textContent = TOOL_FACE.write[0];
+    penBtn.dataset.tool = "write";
     // Its own click, and nobody else's: the pane underneath would read it as
     // a tap in the back zone and go to the previous slide.
-    // A long press unfolds the palette; a tap turns writing on. The press is
-    // timed from the button's own pointer, so a finger sliding off it changes
-    // its mind rather than opening anything.
-    let pressTimer = 0;
-    let unfolded = false;
-    const cancelPress = () => {
-      clearTimeout(pressTimer);
-      pressTimer = 0;
-    };
-    penBtn.addEventListener("pointerdown", (ev) => {
+    //
+    // The button opens the palette and closes it again, and nothing else.
+    // It used to turn writing on, with a long press for the palette, which
+    // put the gesture one has to be told about on the thing one reaches for
+    // most: four tools live in that palette now, and the hand that wants one
+    // of them should not have to hold still for half a second to be let in.
+    // Writing is a switch inside, among its peers.
+    penBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+    penBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      unfolded = false;
-      cancelPress();
-      pressTimer = setTimeout(() => {
-        unfolded = true;
-        if (palette) closePalette();
-        else openPalette();
-      }, 450);
-    });
-    for (const type of ["pointerup", "pointerleave", "pointercancel"]) penBtn.addEventListener(type, cancelPress);
-    // A long press is a tablet's gesture; a right click is the same sentence
-    // said with a mouse. Both unfold the palette, and the menu the browser
-    // would otherwise open over the projection is not wanted here.
-    penBtn.addEventListener("contextmenu", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      cancelPress();
-      unfolded = true;
       if (palette) closePalette();
       else openPalette();
     });
-    penBtn.addEventListener("click", (ev) => {
+    // The menu a right click would open over the projection is not wanted
+    // here; it unfolds the palette instead, as it always did.
+    penBtn.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
       ev.stopPropagation();
-      if (unfolded) {
-        unfolded = false;
-        return;
-      }
-      toggleInk();
+      if (!palette) openPalette();
     });
     preview.appendChild(penBtn);
   };
