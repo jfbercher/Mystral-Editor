@@ -660,8 +660,34 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
   let currentInk = null;
   let inkLaid = false;
 
+  /**
+   * The strip down each side that always belongs to the deck.
+   *
+   * It used to be an accident of geometry: a tool refused to act beyond the
+   * edge of the slide, so the band around it kept turning the page, and when
+   * the slide filled the window -- or the tool did act there -- the way
+   * forward simply vanished, differently on each machine. A rule that one
+   * relies on in front of a room should be stated. A twentieth of the pane at
+   * each side, `slides.ink.margin` to taste, nothing to write on there, and
+   * the page turns whatever is in hand. The panorama has no use for it: a
+   * thumbnail is chosen by being tapped.
+   */
+  const navStripShare = () => {
+    const asked = Number(getSettings()?.ink?.margin);
+    return Number.isFinite(asked) && asked >= 0 && asked < 0.45 ? asked : 0.05;
+  };
+  const inNavStrip = (ev) => {
+    if (!presenting || panorama) return false;
+    const share = navStripShare();
+    if (!(share > 0)) return false;
+    const box = preview.getBoundingClientRect();
+    if (!(box.width > 0)) return false;
+    const where = (ev.clientX - box.left) / box.width;
+    return where < share || where > 1 - share;
+  };
+
   const ink = createSlideInk(preview, getSettings, {
-    blocked: () => laser.isOn(),
+    blocked: (ev) => laser.isOn() || (ev ? inNavStrip(ev) : false),
     onChange: () => {
       currentInk = ink.snapshot("id");
       inkLaid = true;
@@ -1177,6 +1203,12 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     // Only when the deck asked for it; see startProbe.
     startProbe();
     startPenButton();
+    // `slides.ink.pen` used to mean "a pen writes without being asked", which
+    // is how the pen came to ignore the palette entirely. It now says what it
+    // always meant in practice: the talk opens with the pen ready. Turning it
+    // off in the palette is then a real answer, and the deck that wants a
+    // projection nobody can write on by accident says `pen: false`.
+    useTool(ink.style().pen === false ? "none" : "write");
     dismissPopup();
     slide = Math.max(0, Math.min(from, slideCount() - 1));
     fragment = 0;
@@ -1199,12 +1231,10 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     // to the slide it was opened from, since no choice was made.
     if (panorama) leavePanorama(null);
     // The laser belongs to the projection, not to the editor.
-    laser.off();
-    // The annotation mode too -- a click in the editor is a click. The strokes
-    // themselves stay on their slides, so stepping out of the talk and back in
-    // does not cost what was written.
-    ink.off();
-    delete preview.dataset.slideInk;
+    // And the tool in hand too -- a click in the editor is a click. The
+    // strokes themselves stay on their slides, so stepping out of the talk
+    // and back in does not cost what was written.
+    useTool("none");
     nameAnnotatedSlides();
     stopPenButton();
     stopProbe();
@@ -1379,9 +1409,7 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     } else if (ev.key === "l" || ev.key === "L") {
       // `l` for laser, under the same guard and for the same reason.
       ev.preventDefault();
-      laser.toggle();
-      if (laser.isOn()) ink.off();
-      showTool();
+      pickTool("laser");
     } else if (ev.key === "a" || ev.key === "A") {
       // `a` for annotate. A pen writes without asking for it; this is what
       // lets a mouse or a finger write too, on a machine with no pen and for
@@ -1455,14 +1483,33 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     penBtn.dataset.tool = tool;
   };
 
-  const toggleInk = () => {
-    if (ink.toggle()) laser.off();
-    if (ink.isOn()) preview.dataset.slideInk = "1";
+  /**
+   * Which of the four is in hand, and the only way to change it.
+   *
+   * Writing, erasing, choosing and pointing used to be three switches on the
+   * ink and one on the laser, each able to be on while another was: the
+   * palette could show a ring on the pencil, the eraser and the laser at
+   * once, with only the last one pressed doing anything. Four tools that
+   * answer the same hand are one state, so they are one state here.
+   */
+  const TOOLS = ["write", "erase", "select", "laser"];
+  const currentTool = () => (laser.isOn() ? "laser" : ink.tool());
+  const useTool = (wanted) => {
+    const name = TOOLS.includes(wanted) ? wanted : "none";
+    ink.setTool(name === "laser" ? "none" : name);
+    if (name === "laser") {
+      if (!laser.isOn()) laser.toggle();
+    } else laser.off();
+    if (name === "write") preview.dataset.slideInk = "1";
     else delete preview.dataset.slideInk;
-    if (penBtn) penBtn.toggleAttribute("data-on", ink.isOn());
+    if (penBtn) penBtn.toggleAttribute("data-on", name !== "none");
     if (palette) buildPalette();
     showTool();
+    return name;
   };
+  /** The same tool pressed twice puts it down. */
+  const pickTool = (wanted) => useTool(currentTool() === wanted ? "none" : wanted);
+  const toggleInk = () => pickTool("write");
 
   /**
    * The palette: colour, weight, undo and wipe, within a thumb's reach.
@@ -1501,12 +1548,8 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
         // Reaching for a colour is asking to write, not to go on erasing or
         // choosing -- unless the laser is what is pointing, which simply
         // changes colour.
-        if (!laser.isOn()) {
-          ink.setErasing(false);
-          ink.setSelecting(false);
-        }
-        buildPalette();
-        showTool();
+        if (!laser.isOn()) useTool("write");
+        else buildPalette();
       });
       colours.appendChild(dot);
     }
@@ -1555,17 +1598,10 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     beam.className = "slide-pen-act";
     beam.textContent = "\u2609";
     beam.title = "Point with the laser instead of writing";
-    if (laser.isOn()) beam.setAttribute("data-on", "");
+    if (currentTool() === "laser") beam.setAttribute("data-on", "");
     beam.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      if (laser.toggle()) {
-        ink.off();
-        ink.setErasing(false);
-        delete preview.dataset.slideInk;
-        penBtn?.removeAttribute("data-on");
-      }
-      buildPalette();
-      showTool();
+      pickTool("laser");
     });
     actions.appendChild(beam);
 
@@ -1577,12 +1613,10 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     nib.className = "slide-pen-act";
     nib.textContent = TOOL_FACE.write[0];
     nib.title = "Write with a finger or the mouse too";
-    if (ink.isOn()) nib.setAttribute("data-on", "");
+    if (currentTool() === "write") nib.setAttribute("data-on", "");
     nib.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      ink.setErasing(false);
-      ink.setSelecting(false);
-      toggleInk();
+      pickTool("write");
     });
     actions.insertBefore(nib, actions.firstChild);
 
@@ -1593,12 +1627,10 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     // two outlined squares are one shape asked to mean two things.
     rubber.textContent = "\u232B";
     rubber.title = "Erase strokes the pen passes over";
-    if (ink.isErasing()) rubber.setAttribute("data-on", "");
+    if (currentTool() === "erase") rubber.setAttribute("data-on", "");
     rubber.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      ink.setErasing(!ink.isErasing());
-      buildPalette();
-      showTool();
+      pickTool("erase");
     });
     actions.appendChild(rubber);
 
@@ -1610,12 +1642,10 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     lasso.className = "slide-pen-act";
     lasso.textContent = "\u2B1A";
     lasso.title = "Pick strokes out with a rectangle, and move them";
-    if (ink.isSelecting()) lasso.setAttribute("data-on", "");
+    if (currentTool() === "select") lasso.setAttribute("data-on", "");
     lasso.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      if (ink.setSelecting(!ink.isSelecting()) && laser.isOn()) laser.toggle();
-      buildPalette();
-      showTool();
+      pickTool("select");
     });
     actions.appendChild(lasso);
     if (addSlide) act("\u002B", "Add a blank slide after this one", addBlankSlide);
@@ -1967,7 +1997,7 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     // simply refusing a contact that lands on no slide. Without this, moving
     // from one slide to the next meant putting the laser away and taking it
     // out again. Before the panorama, which the laser is never up in.
-    if (laser.isOn() && onSlideSurface(ev)) return;
+    if (laser.isOn() && !inNavStrip(ev) && onSlideSurface(ev)) return;
     // A pen that has just written also produces a click, which would turn the
     // page under the line it drew -- and so does a palm resting on the glass
     // and lifting again while the pen is still writing. A click carries no

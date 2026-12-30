@@ -395,9 +395,10 @@ export const DEFAULT_CONFIG = {
       color: "#e03131",
       width: 4,
       pen: true,
+      touch: false,
+      margin: 0.05,
       palmSize: 90,
-      // What the palette offers, unfolded by a long press on the write
-      // button: six colours legible on a light slide and on a dark one, and
+      // What the palette offers, unfolded by a tap on the write button: six colours legible on a light slide and on a dark one, and
       // three weights -- thin for a formula, the deck's own for writing, and
       // one thick enough to circle something from the back of a room.
       palette: ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#212529", "#f8f9fa"],

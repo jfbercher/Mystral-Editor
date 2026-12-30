@@ -526,12 +526,21 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
       const base = (defaults.ink && typeof defaults.ink === "object" && defaults.ink) || {};
       const penSet = block.pen ?? fm.inkPen ?? fm.inkpen ?? fm["ink-pen"] ?? base.pen;
       const buttonSet = block.button ?? fm.inkButton ?? fm.inkbutton ?? fm["ink-button"] ?? base.button;
+      const touchSet = block.touch ?? fm.inkTouch ?? fm.inktouch ?? fm["ink-touch"] ?? base.touch;
       return {
         color: text(block.color, fm.inkColor, fm.inkcolor, fm["ink-color"], base.color) || "#e03131",
         width: pick(block.width, fm.inkWidth, fm.inkwidth, fm["ink-width"], base.width) ?? 4,
-        // The pen writes unless a deck says it should navigate instead, and
+        // The talk opens with the pen ready unless a deck says otherwise, and
         // `off` or `no` says that as plainly as `false`.
         pen: !(penSet === false || /^(false|off|no|none)$/i.test(String(penSet ?? ""))),
+        // A finger navigates while a tool is in hand -- on a tablet it is the
+        // hand holding the thing, and tapping to move the deck on is worth
+        // more than drawing with a thumb. A deck shown on a machine with no
+        // pen to hold says `touch: true` and gets the pen's rights for it.
+        touch: touchSet === true || /^(true|on|yes)$/i.test(String(touchSet ?? "")),
+        // The strip down each side of the pane that always turns the page,
+        // as a share of its width. Zero gives the whole pane to the tool.
+        margin: pick(block.margin, fm.inkMargin, fm.inkmargin, fm["ink-margin"], base.margin) ?? 0.05,
         palmSize: pick(block.palmSize, fm.inkPalmSize, fm.inkpalmsize, fm["ink-palm-size"], base.palmSize) ?? 90,
         // Lists, taken as given when they are lists and ignored otherwise:
         // a deck that writes `palette: red` has said something, and it is

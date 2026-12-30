@@ -48,6 +48,8 @@ const DEFAULTS = {
   color: "#e03131",
   width: 4,
   pen: true,
+  touch: false,
+  margin: 0.05,
   palmSize: 90,
   // What the palette offers. Six colours that stay legible on a white slide
   // and on a dark one, and three weights of line: a thin one for annotating
@@ -216,7 +218,6 @@ export function inkOnlyMutations(records) {
 export function createSlideInk(preview, getSettings, { blocked = () => false, onChange = null } = {}) {
   /** Strokes drawn on each slide, newest last, so that undo has a stack. */
   const strokes = new WeakMap();
-  let penMode = false; // the mouse and the finger draw too
   let drawing = null; // { layer, path, points, pointerId, chunk }
   let lastDrawEnd = 0;
   /**
@@ -256,18 +257,22 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
    * it never reaches a web page. So on the device where this matters most,
    * the only way to erase is to say so.
    */
-  let eraseMode = false;
   /**
-   * Choosing strokes rather than making them.
+   * One tool at a time: "none", "write", "erase" or "select".
    *
-   * A rectangle drawn with the tool on selects every stroke it encloses --
-   * enclosed and not merely touched, so that half of a neighbouring word is
-   * never carried off -- and a drag inside it moves them together. The move
-   * is written into the trajectories when the hand lets go: the file keeps
-   * saying that a stroke is where it was drawn, and nothing downstream has
-   * to learn what a transform is.
+   * It used to be three independent switches, and the palette showed them as
+   * such: writing, erasing and the laser could all wear their ring at once
+   * while only the last one pressed did anything. Worse, the pen answered to
+   * none of them -- it wrote whenever a deck allowed pens at all, so turning
+   * writing off in the palette changed nothing for the hand holding one.
+   * A panel that names four tools owes the hand exactly one in force.
+   *
+   * The tool governs the pen and the mouse. A finger navigates: on a tablet
+   * it is the hand holding the thing, and tapping to move the deck on is
+   * worth more than drawing with a thumb. `slides.ink.touch` gives the
+   * finger the pen's rights on a machine that has no pen.
    */
-  let selectMode = false;
+  let tool = "none";
   /** { chunk, layer, frame, rect, groups } while something is picked out. */
   let picked = null;
   /** { kind, pointerId, from, origin } while the hand is drawing or moving it. */
@@ -364,6 +369,9 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       color: chosen.color || ink.color || DEFAULTS.color,
       width: chosen.width ?? (Number(ink.width) > 0 ? Number(ink.width) : DEFAULTS.width),
       pen: ink.pen !== false,
+      // A finger acts only where the deck says the audience has no pen.
+      touch: ink.touch === true,
+      margin: Number.isFinite(Number(ink.margin)) ? Number(ink.margin) : DEFAULTS.margin,
       palmSize: Number(ink.palmSize) > 0 ? Number(ink.palmSize) : DEFAULTS.palmSize,
       button: ink.button !== false,
       eraser: Number(ink.eraser) > 0 ? Number(ink.eraser) : DEFAULTS.eraser,
@@ -452,7 +460,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
   const willDraw = (ev) => {
     // The laser owns the pointer while it is on: two trails from one hand
     // would be nobody's intent, and `l` turns it off on the way here.
-    if (blocked()) return false;
+    if (blocked(ev)) return false;
     // Ink belongs to the projection. In the ordinary slide view a pen is a
     // pointer like any other: it scrolls the pane and selects the text, which
     // is what one expects of it while writing the document rather than
@@ -471,9 +479,13 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     // kind of pointer. Nothing to configure and nothing to turn on: a tool
     // held upside down says what it is for.
     if (ev.pointerType === "eraser") return true;
-    if (penMode || eraseMode || selectMode) return true;
-    if (ev.pointerType === "pen") return settings().pen;
-    return false;
+    // Nothing in hand: every contact belongs to the deck, which is what makes
+    // a projection navigable with the pen one happens to be holding.
+    if (tool === "none") return false;
+    // A finger navigates even with a tool in hand -- unless the deck says its
+    // audience has no pen to hold.
+    if (ev.pointerType === "touch") return settings().touch === true;
+    return true;
   };
 
   /**
@@ -550,7 +562,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     }
     const layer = layerFor(chunk);
     const frame = frameOf(layer);
-    if ((ev.pointerType === "eraser" || eraseMode) && frame) {
+    if ((ev.pointerType === "eraser" || tool === "erase") && frame) {
       // No stroke, no colour, no undo stack: an eraser leaves nothing behind.
       erasing = { pointerId: ev.pointerId, chunk, frame };
       rubOut(chunk, rawPointIn(frame, ev));
@@ -558,7 +570,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       ev.stopPropagation();
       return true;
     }
-    if (selectMode && frame) {
+    if (tool === "select" && frame) {
       const at = rawPointIn(frame, ev);
       if (picked && picked.chunk === chunk && within(at, picked.rect)) {
         // Inside the rectangle the hand is carrying, not drawing.
@@ -776,7 +788,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       if (ev.pressure > 0) sawPenPressure = true;
     }
     // The palm again, dragging across the glass beside the pen.
-    if (ev.pointerType === "touch" && !penMode && (drawing || Date.now() - lastPenAt < PALM_WINDOW_MS)) {
+    if (ev.pointerType === "touch" && settings().touch !== true && (drawing || Date.now() - lastPenAt < PALM_WINDOW_MS)) {
       ev.stopPropagation();
       return;
     }
@@ -794,7 +806,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       // pen on its way somewhere, and counting them as anomalies sent this
       // investigation down a false trail for a day.
       const touching = ev.pressure > 0 || (ev.buttons & 1) === 1;
-      if (!touching && !(penMode && !sawPenPressure)) return;
+      if (!touching && !(settings().touch === true && !sawPenPressure)) return;
       stats.strayMoves += 1;
       record("m", ev, " stray");
       trace("rescue", ev);
@@ -927,6 +939,18 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     // not with the pen one is holding. A tap on a control has nothing to
     // fear from Scribble anyway, there being no stroke for it to read.
     if (touches.some((touch) => touch.target?.closest?.(OWN_UI))) return;
+    // And only where a stroke would actually be written. The cure costs the
+    // synthesized click, and it was being paid everywhere: with nothing in
+    // hand, or in the black band around a projected slide, the pen's tap was
+    // swallowed and the margin stopped turning the page -- on an iPad alone,
+    // since this is WebKit's own mechanism, and in writing and laser modes
+    // alike, since this guard never asked which tool was in hand. Scribble
+    // has nothing to steal where nothing is being written.
+    if (tool === "none") return;
+    // A Touch carries the coordinates an event does, which is all either of
+    // these asks of it: on a slide, and not in the strip the deck keeps for
+    // turning the page -- where swallowing the click is exactly the harm.
+    if (!touches.some((touch) => chunkAt(preview, touch) && !blocked(touch))) return;
     if (ev.cancelable) ev.preventDefault();
   };
   /**
@@ -966,23 +990,16 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
      * event, so it is read from the stroke that just ended.
      */
     justDrew: () => Date.now() - lastDrawEnd < 400,
-    isOn: () => penMode,
-    isErasing: () => eraseMode,
-    setErasing: (on) => {
-      eraseMode = Boolean(on);
-      if (eraseMode) {
-        selectMode = false;
-        clearSelection();
-      }
-      return eraseMode;
+    /** Which one is in hand, and the only way to change it. */
+    tool: () => tool,
+    setTool: (wanted) => {
+      tool = ["write", "erase", "select"].includes(wanted) ? wanted : "none";
+      if (tool !== "select") clearSelection();
+      return tool;
     },
-    isSelecting: () => selectMode,
-    setSelecting: (on) => {
-      selectMode = Boolean(on);
-      if (selectMode) eraseMode = false;
-      else clearSelection();
-      return selectMode;
-    },
+    isOn: () => tool === "write",
+    isErasing: () => tool === "erase",
+    isSelecting: () => tool === "select",
     /** How many strokes the rectangle holds, for whoever wants to say so. */
     pickedCount: () => (picked ? picked.groups.length : 0),
     dropSelection: clearSelection,
@@ -1077,11 +1094,13 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
         stats[key] = 0;
     },
     toggle: () => {
-      penMode = !penMode;
-      return penMode;
+      tool = tool === "write" ? "none" : "write";
+      clearSelection();
+      return tool === "write";
     },
     off: () => {
-      penMode = false;
+      tool = "none";
+      clearSelection();
     },
     /** The last stroke of this slide, taken back. */
     undo: (chunk) => {
@@ -1116,8 +1135,8 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       preview.removeEventListener("pointercancel", onPointerUp, true);
       drawing = null;
       erasing = null;
-      penMode = false;
-      eraseMode = false;
+      dragging = null;
+      tool = "none";
     },
   };
 }
