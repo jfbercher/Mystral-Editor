@@ -44,7 +44,22 @@
  */
 
 /** Red, and a line a little thicker than the prose, unless the deck says otherwise. */
-const DEFAULTS = { color: "#e03131", width: 4, pen: true, palmSize: 90 };
+const DEFAULTS = {
+  color: "#e03131",
+  width: 4,
+  pen: true,
+  palmSize: 90,
+  // What the palette offers. Six colours that stay legible on a white slide
+  // and on a dark one, and three weights of line: a thin one for annotating
+  // a formula, the deck's own for ordinary writing, a thick one for circling
+  // something from the back of a room.
+  palette: ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#212529", "#f8f9fa"],
+  widths: [2, 4, 9],
+  // How wide the eraser bites, in pixels of the nominal slide. Generous on
+  // purpose: a tip is one pixel across and a stroke one means to remove is
+  // rarely hit dead centre.
+  eraser: 14,
+};
 
 /**
  * How wide a contact has to be before it is a hand rather than a hand's
@@ -133,6 +148,17 @@ function segmentTo(previous, point) {
  * positioned inside a slide and takes no space -- so a batch that is only ink
  * is a batch nobody needs to hear about.
  */
+/**
+ * The module's own furniture, which ink never touches.
+ *
+ * A control inside a slide -- a link, a cell's button -- may be written over,
+ * since a hand crossing it is writing rather than aiming at it. These are
+ * different: they are the palette and the switch that writing itself is made
+ * of, and a tap on a colour always moves a little. Writing on them would make
+ * them unusable with the very tool they are there to configure.
+ */
+const OWN_UI = ".slide-pen-btn, .slide-pen-palette, .ink-probe";
+
 export function inkOnlyMutations(records) {
   // The debug panel belongs here too, and badly needed to: it rewrites its
   // own text four times a second inside the watched pane, and each rewrite
@@ -182,6 +208,17 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
   let sawPenPressure = false;
   /** Why the last contact was turned away, for the line that records it. */
   let lastRefusal = "refused";
+  /** The eraser's own contact, while it lasts. */
+  let erasing = null;
+  /**
+   * Erasing asked for by hand.
+   *
+   * A Surface pen has an eraser end and WebKit says so; an Apple Pencil has
+   * none, and its double tap is a gesture the system keeps for native apps --
+   * it never reaches a web page. So on the device where this matters most,
+   * the only way to erase is to say so.
+   */
+  let eraseMode = false;
   /** What the pen did, for the panel slides.inkDebug puts on a projection. */
   const stats = {
     down: 0,
@@ -196,6 +233,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     palms: 0,
     strayMoves: 0,
     rescued: 0,
+    erased: 0,
     kinds: new Set(),
     events: [],
     log: [],
@@ -257,13 +295,28 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     return `${typeof ev.pressure === "number" ? ev.pressure.toFixed(2) : "?"}/${ev.buttons ?? "?"}${size}`;
   };
 
+  /**
+   * What the speaker picked in the palette, over what the deck asked for.
+   *
+   * It lasts as long as the editor is open and is never written anywhere: a
+   * deck says what it wants its ink to look like, and a hand at the board
+   * says what this one line should look like. The second is the passing one.
+   */
+  const chosen = { color: null, width: null };
+
   const settings = () => {
     const ink = getSettings()?.ink ?? {};
+    const list = (value, fallback) => (Array.isArray(value) && value.length ? value : fallback);
     return {
-      color: ink.color || DEFAULTS.color,
-      width: Number(ink.width) > 0 ? Number(ink.width) : DEFAULTS.width,
+      color: chosen.color || ink.color || DEFAULTS.color,
+      width: chosen.width ?? (Number(ink.width) > 0 ? Number(ink.width) : DEFAULTS.width),
       pen: ink.pen !== false,
       palmSize: Number(ink.palmSize) > 0 ? Number(ink.palmSize) : DEFAULTS.palmSize,
+      eraser: Number(ink.eraser) > 0 ? Number(ink.eraser) : DEFAULTS.eraser,
+      palette: list(ink.palette, DEFAULTS.palette),
+      widths: list(ink.widths, DEFAULTS.widths)
+        .map(Number)
+        .filter((w) => w > 0),
     };
   };
 
@@ -338,6 +391,10 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     // switch the button throws, and it means "I am writing with what I am
     // holding" -- asking it afterwards left the pen out, since the pen was
     // answered by its own setting and never reached this line.
+    // The other end of an Apple Pencil, which WebKit announces as its own
+    // kind of pointer. Nothing to configure and nothing to turn on: a tool
+    // held upside down says what it is for.
+    if (ev.pointerType === "eraser") return true;
     if (penMode) return true;
     if (ev.pointerType === "pen") return settings().pen;
     return false;
@@ -404,7 +461,8 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     // while in contact is writing, whatever it happens to be over, which is
     // why the rescue below sets `overControl`. The bar of a letter is not
     // owed to whichever button the projection happens to have put there.
-    const widget = overControl ? null : ev.target.closest?.("a, button, summary, input, textarea, .cm-editor");
+    const own = ev.target.closest?.(OWN_UI);
+    const widget = own || (overControl ? null : ev.target.closest?.("a, button, summary, input, textarea, .cm-editor"));
     if (widget) {
       stats.onWidget += 1;
       // Named, because this refusal turned out to be the whole bug and I had
@@ -416,6 +474,14 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     }
     const layer = layerFor(chunk);
     const frame = frameOf(layer);
+    if ((ev.pointerType === "eraser" || eraseMode) && frame) {
+      // No stroke, no colour, no undo stack: an eraser leaves nothing behind.
+      erasing = { pointerId: ev.pointerId, chunk, frame };
+      rubOut(chunk, pointIn(frame, ev));
+      trace("erase", ev);
+      ev.stopPropagation();
+      return true;
+    }
     if (!frame) {
       stats.noSlide += 1;
       return false;
@@ -458,14 +524,58 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     return true;
   };
 
+  /** Which stroke, if any, the tip is on. */
+  const strokeUnder = (chunk, point, radius) => {
+    const layer = chunk.querySelector(":scope > svg.slide-ink");
+    if (!layer || typeof SVGGeometryElement === "undefined") return null;
+    // A ring of samples around the tip rather than the tip alone: the path
+    // itself answers whether a point falls on its stroke, exactly, and a
+    // single point would ask the hand for an accuracy it has not got.
+    const around = [[0, 0]];
+    for (let angle = 0; angle < 360; angle += 45) {
+      around.push([radius * Math.cos((angle * Math.PI) / 180), radius * Math.sin((angle * Math.PI) / 180)]);
+    }
+    const groups = Array.prototype.slice.call(layer.querySelectorAll("g.slide-stroke")).reverse();
+    for (const group of groups) {
+      for (const path of group.querySelectorAll("path")) {
+        if (typeof path.isPointInStroke !== "function") continue;
+        for (const [dx, dy] of around) {
+          try {
+            if (path.isPointInStroke(new DOMPoint(point.x + dx, point.y + dy))) return group;
+          } catch {
+            /* a path with no geometry yet answers nothing */
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  /** The eraser passing over: whatever it touches goes, whole strokes at a time. */
+  const rubOut = (chunk, point) => {
+    const group = strokeUnder(chunk, point, settings().eraser);
+    if (!group) return false;
+    group.remove();
+    const stack = strokes.get(chunk);
+    const at = stack ? stack.indexOf(group) : -1;
+    if (at >= 0) stack.splice(at, 1);
+    stats.erased += 1;
+    return true;
+  };
+
   const onPointerDown = (ev) => {
     stats.down += 1;
     stats.kinds.add(ev.pointerType || "?");
     const started = beginStroke(ev);
-    record("d", ev, started ? " draw" : ` ${lastRefusal}`);
+    record("d", ev, started ? (ev.pointerType === "eraser" ? " erase" : " draw") : ` ${lastRefusal}`);
   };
 
   const onPointerMove = (ev) => {
+    if (erasing && ev.pointerId === erasing.pointerId) {
+      const samples = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [ev];
+      for (const sample of samples.length ? samples : [ev]) rubOut(erasing.chunk, pointIn(erasing.frame, sample));
+      return;
+    }
     if (ev.pointerType === "pen") {
       lastPenAt = Date.now();
       if (ev.pressure > 0) sawPenPressure = true;
@@ -524,6 +634,14 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
   };
 
   const onPointerUp = (ev) => {
+    if (erasing && ev.pointerId === erasing.pointerId) {
+      erasing = null;
+      // An erasing contact ends like a stroke, as far as the deck is
+      // concerned: it was work on the slide, not a tap asking for the next
+      // one. Without this, a rub short enough for iOS to call it a tap turned
+      // the page -- which is why it happened sometimes and not always.
+      lastDrawEnd = Date.now();
+    }
     if (ev.type === "pointercancel") stats.cancel += 1;
     else stats.up += 1;
     const mine = drawing && ev.pointerId === drawing.pointerId;
@@ -579,6 +697,13 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
     // `touchType` is WebKit's own, and the only place a touch says it came
     // from a pencil. Elsewhere it is undefined and nothing is cancelled.
     if (!touches.some((touch) => touch.touchType === "stylus")) return;
+    // Not over our own furniture. Cancelling a touchmove is what keeps the
+    // pen's events from being swallowed on a slide -- and it also suppresses
+    // the click iOS would synthesize, so over the palette the cure took the
+    // buttons with it: colours and modes could be tapped with a finger and
+    // not with the pen one is holding. A tap on a control has nothing to
+    // fear from Scribble anyway, there being no stroke for it to read.
+    if (touches.some((touch) => touch.target?.closest?.(OWN_UI))) return;
     if (ev.cancelable) ev.preventDefault();
   };
   /**
@@ -619,8 +744,22 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
      */
     justDrew: () => Date.now() - lastDrawEnd < 400,
     isOn: () => penMode,
-    /** A stroke is being written right now. */
-    isDrawing: () => Boolean(drawing),
+    isErasing: () => eraseMode,
+    setErasing: (on) => {
+      eraseMode = Boolean(on);
+      return eraseMode;
+    },
+    /** What the palette offers, and what is in force. */
+    style: () => settings(),
+    /** The colour picked by hand, if one was: the deck's own is not it. */
+    chosenColor: () => chosen.color,
+    /** What the palette chose. A null gives the deck its say back. */
+    setStyle: ({ color, width } = {}) => {
+      if (color !== undefined) chosen.color = color;
+      if (width !== undefined) chosen.width = Number(width) > 0 ? Number(width) : null;
+    },
+    /** A stroke is being written -- or rubbed out -- right now. */
+    isDrawing: () => Boolean(drawing || erasing),
     /** A reading of what the pen did, for slides.inkDebug. */
     stats: () => ({ ...stats, kinds: [...stats.kinds].join("/"), events: stats.events.join(" "), log: stats.log.join("\n") }),
     /** The stream, cleared, so one letter can be read on its own. */
@@ -668,7 +807,9 @@ export function createSlideInk(preview, getSettings, { blocked = () => false } =
       preview.removeEventListener("pointerup", onPointerUp, true);
       preview.removeEventListener("pointercancel", onPointerUp, true);
       drawing = null;
+      erasing = null;
       penMode = false;
+      eraseMode = false;
     },
   };
 }

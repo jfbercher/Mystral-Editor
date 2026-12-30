@@ -525,6 +525,11 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
         // `off` or `no` says that as plainly as `false`.
         pen: !(penSet === false || /^(false|off|no|none)$/i.test(String(penSet ?? ""))),
         palmSize: pick(block.palmSize, fm.inkPalmSize, fm.inkpalmsize, fm["ink-palm-size"], base.palmSize) ?? 90,
+        // Lists, taken as given when they are lists and ignored otherwise:
+        // a deck that writes `palette: red` has said something, and it is
+        // not a palette.
+        palette: Array.isArray(block.palette) ? block.palette : Array.isArray(base.palette) ? base.palette : undefined,
+        widths: Array.isArray(block.widths) ? block.widths : Array.isArray(base.widths) ? base.widths : undefined,
       };
     })(),
     // The panel of numbers over a projection, for working out why a pen

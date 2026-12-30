@@ -635,10 +635,21 @@ export function attachSlideView(preview, getSettings = () => null) {
 
   // The laser: a pointer with a fading trail, for pointing at and circling
   // things during a projection. Off until `l` asks for it; see slideLaser.js.
-  const laser = createLaser(preview, getSettings);
+  // The two share a palette, so the laser is drawn in the colour the hand
+  // picked for the ink -- one choice, whichever of the two is pointing. Only
+  // a colour chosen by hand counts: a deck that sets `laserColor` keeps it
+  // until somebody says otherwise. Read afresh on every frame by the laser,
+  // so picking a colour while it is on changes it under the hand.
+  let inkRef = null;
+  const laser = createLaser(preview, () => {
+    const base = getSettings() ?? {};
+    const colour = inkRef?.chosenColor?.();
+    return colour ? { ...base, laserColor: colour } : base;
+  });
   // Ink: the laser's permanent brother. It asks the laser whether it is on,
   // since a hand holding a pen over a slide means one thing at a time.
   const ink = createSlideInk(preview, getSettings, { blocked: () => laser.isOn() });
+  inkRef = ink;
 
   // A figure, full screen, while the deck is being shown: see
   // slideFigureZoom.js. It answers for itself once it is open -- its own
@@ -1407,6 +1418,132 @@ export function attachSlideView(preview, getSettings = () => null) {
     if (penBtn) penBtn.toggleAttribute("data-on", ink.isOn());
   };
 
+  /**
+   * The palette: colour, weight, undo and wipe, within a thumb's reach.
+   *
+   * Unfolded by a long press on the write button, which keeps its tap for
+   * turning writing on and off. The two keys that do the same work, `z` and
+   * `e`, ask for a keyboard a tablet has not got -- so on the very device
+   * where one writes by hand, taking back a stroke was impossible until now.
+   * That, rather than the colours, is what this is for.
+   */
+  let palette = null;
+
+  const closePalette = () => {
+    palette?.remove();
+    palette = null;
+    penBtn?.removeAttribute("data-open");
+  };
+
+  const buildPalette = () => {
+    if (!palette) return;
+    palette.textContent = "";
+    const style = ink.style();
+
+    const colours = document.createElement("div");
+    colours.className = "slide-pen-row";
+    for (const colour of style.palette) {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "slide-pen-swatch";
+      dot.style.background = colour;
+      dot.title = colour;
+      if (String(colour).toLowerCase() === String(style.color).toLowerCase()) dot.setAttribute("data-on", "");
+      dot.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        ink.setStyle({ color: colour });
+        // Reaching for a colour is asking to write, not to go on erasing --
+        // unless the laser is what is pointing, which simply changes colour.
+        if (!laser.isOn()) ink.setErasing(false);
+        buildPalette();
+      });
+      colours.appendChild(dot);
+    }
+
+    const widths = document.createElement("div");
+    widths.className = "slide-pen-row";
+    for (const width of style.widths) {
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "slide-pen-width";
+      pick.title = `${width}px`;
+      if (Number(width) === Number(style.width)) pick.setAttribute("data-on", "");
+      const bar = document.createElement("span");
+      // Shown at the weight it writes at, which says more than a number.
+      bar.style.height = `${Math.max(2, Math.round(width))}px`;
+      bar.style.background = style.color;
+      pick.appendChild(bar);
+      pick.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        ink.setStyle({ width });
+        buildPalette();
+      });
+      widths.appendChild(pick);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "slide-pen-row";
+    const act = (label, title, run) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "slide-pen-act";
+      button.textContent = label;
+      button.title = title;
+      button.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        run();
+      });
+      actions.appendChild(button);
+    };
+    // An eraser one can reach. A Surface pen has an end for this and says so;
+    // an Apple Pencil has none, and its double tap never reaches a web page.
+    // Pointing rather than writing, with the same colour in hand. The ink is
+    // blocked while the laser is on, so the two can never answer at once.
+    const beam = document.createElement("button");
+    beam.type = "button";
+    beam.className = "slide-pen-act";
+    beam.textContent = "\u2609";
+    beam.title = "Point with the laser instead of writing";
+    if (laser.isOn()) beam.setAttribute("data-on", "");
+    beam.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (laser.toggle()) {
+        ink.off();
+        ink.setErasing(false);
+        delete preview.dataset.slideInk;
+        penBtn?.removeAttribute("data-on");
+      }
+      buildPalette();
+    });
+    actions.appendChild(beam);
+
+    const rubber = document.createElement("button");
+    rubber.type = "button";
+    rubber.className = "slide-pen-act";
+    rubber.textContent = "\u25A2";
+    rubber.title = "Erase strokes the pen passes over";
+    if (ink.isErasing()) rubber.setAttribute("data-on", "");
+    rubber.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ink.setErasing(!ink.isErasing());
+      buildPalette();
+    });
+    actions.appendChild(rubber);
+    act("\u21B6", "Take back the last stroke on this slide", () => ink.undo(slides()[slide] ?? null));
+    act("\u2715", "Wipe this slide's ink", () => ink.clearSlide(slides()[slide] ?? null));
+
+    palette.append(colours, widths, actions);
+  };
+
+  const openPalette = () => {
+    if (palette || !penBtn) return;
+    palette = document.createElement("div");
+    palette.className = "slide-pen-palette";
+    penBtn.setAttribute("data-open", "");
+    preview.appendChild(palette);
+    buildPalette();
+  };
+
   const startPenButton = () => {
     if (penBtn || !(navigator.maxTouchPoints > 0)) return;
     penBtn = document.createElement("button");
@@ -1416,14 +1553,39 @@ export function attachSlideView(preview, getSettings = () => null) {
     penBtn.textContent = "\u270E";
     // Its own click, and nobody else's: the pane underneath would read it as
     // a tap in the back zone and go to the previous slide.
+    // A long press unfolds the palette; a tap turns writing on. The press is
+    // timed from the button's own pointer, so a finger sliding off it changes
+    // its mind rather than opening anything.
+    let pressTimer = 0;
+    let unfolded = false;
+    const cancelPress = () => {
+      clearTimeout(pressTimer);
+      pressTimer = 0;
+    };
+    penBtn.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+      unfolded = false;
+      cancelPress();
+      pressTimer = setTimeout(() => {
+        unfolded = true;
+        if (palette) closePalette();
+        else openPalette();
+      }, 450);
+    });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) penBtn.addEventListener(type, cancelPress);
     penBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      if (unfolded) {
+        unfolded = false;
+        return;
+      }
       toggleInk();
     });
     preview.appendChild(penBtn);
   };
 
   const stopPenButton = () => {
+    closePalette();
     penBtn?.remove();
     penBtn = null;
   };

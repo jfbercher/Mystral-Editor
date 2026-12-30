@@ -1492,8 +1492,70 @@ const SlideStyles = css`
     border-color: #e03131;
     opacity: 1;
   }
+  &.presenting > .slide-pen-btn[data-open] {
+    opacity: 1;
+  }
+  /* The palette, unfolded upwards from the button: colours, weights, and the
+     two actions a tablet has no keys for. */
+  &.presenting > .slide-pen-palette {
+    position: fixed;
+    left: 14px;
+    bottom: 68px;
+    z-index: 2147482400;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+  }
+  &.presenting > .slide-pen-palette .slide-pen-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  &.presenting > .slide-pen-palette button {
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    touch-action: manipulation;
+  }
+  &.presenting > .slide-pen-palette .slide-pen-swatch {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+  }
+  &.presenting > .slide-pen-palette .slide-pen-width {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  &.presenting > .slide-pen-palette .slide-pen-width span {
+    display: block;
+    width: 28px;
+    border-radius: 999px;
+  }
+  &.presenting > .slide-pen-palette .slide-pen-act {
+    width: 46px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 15px;
+    line-height: 1;
+  }
+  /* What is in force, said with a ring rather than a word. */
+  &.presenting > .slide-pen-palette button[data-on] {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
   /* Nothing to write on in the panorama. */
-  &.presenting.panorama > .slide-pen-btn {
+  &.presenting.panorama > .slide-pen-btn,
+  &.presenting.panorama > .slide-pen-palette {
     display: none;
   }
 
