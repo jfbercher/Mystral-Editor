@@ -1613,9 +1613,13 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
       dot.addEventListener("click", (ev) => {
         ev.stopPropagation();
         ink.setStyle({ color: colour });
-        // Reaching for a colour is asking to write, not to go on erasing or
-        // choosing -- unless the laser is what is pointing, which simply
-        // changes colour.
+        // With something caught under the rectangle, the colour is for it:
+        // the hand is looking at what it chose, and taking that as "I want
+        // to write now" threw the selection away just as it became useful.
+        if (ink.restyleSelection({ color: colour })) return void buildPalette();
+        // Otherwise reaching for a colour is asking to write, not to go on
+        // erasing or choosing -- unless the laser is what is pointing, which
+        // simply changes colour.
         if (!laser.isOn()) useTool("write");
         else buildPalette();
       });
@@ -1638,6 +1642,7 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
       pick.addEventListener("click", (ev) => {
         ev.stopPropagation();
         ink.setStyle({ width });
+        ink.restyleSelection({ width });
         buildPalette();
       });
       widths.appendChild(pick);

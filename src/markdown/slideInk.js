@@ -1224,6 +1224,23 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     /** How many strokes the rectangle holds, for whoever wants to say so. */
     pickedCount: () => (picked ? picked.groups.length : 0),
     dropSelection: clearSelection,
+    /**
+     * The palette turned on what is already there.
+     *
+     * With something caught under the rectangle, a colour or a weight picked
+     * in the palette is plainly meant for it rather than for the next line:
+     * the hand is looking at what it chose. The selection survives, so one
+     * can try a colour, then a weight, then move the lot.
+     */
+    restyleSelection: ({ color, width } = {}) => {
+      if (!picked || !picked.groups.length) return 0;
+      for (const group of picked.groups) {
+        if (color) group.setAttribute("stroke", color);
+        if (Number(width) > 0) group.setAttribute("stroke-width", String(Number(width)));
+      }
+      onChange?.();
+      return picked.groups.length;
+    },
     /** Taken, with or without leaving the original behind. */
     copySelection: () => takeSelection({ cut: false }),
     cutSelection: () => takeSelection({ cut: true }),
