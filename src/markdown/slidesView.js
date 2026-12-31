@@ -635,16 +635,21 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
 
   // The laser: a pointer with a fading trail, for pointing at and circling
   // things during a projection. Off until `l` asks for it; see slideLaser.js.
-  // The two share a palette, so the laser is drawn in the colour the hand
-  // picked for the ink -- one choice, whichever of the two is pointing. Only
-  // a colour chosen by hand counts: a deck that sets `laserColor` keeps it
-  // until somebody says otherwise. Read afresh on every frame by the laser,
-  // so picking a colour while it is on changes it under the hand.
+  // The two share a palette, so the laser is drawn in the colour and the
+  // weight the hand picked for the ink -- one choice, whichever of the two is
+  // pointing, and the palette earns its place on a desktop where there is no
+  // other way to set either. Only what was chosen by hand counts: a deck that
+  // sets `laserColor` or `laserWidth` keeps them until somebody says
+  // otherwise. Read afresh on every frame by the laser, so picking a colour
+  // or a weight while it is on changes it under the hand. The halo is left
+  // alone: it is a multiple of the width and follows on its own.
   let inkRef = null;
   const laser = createLaser(preview, () => {
     const base = getSettings() ?? {};
     const colour = inkRef?.chosenColor?.();
-    return colour ? { ...base, laserColor: colour } : base;
+    const weight = inkRef?.chosenWidth?.();
+    if (!colour && !(weight > 0)) return base;
+    return { ...base, ...(colour ? { laserColor: colour } : {}), ...(weight > 0 ? { laserWidth: weight } : {}) };
   });
   // Ink: the laser's permanent brother. It asks the laser whether it is on,
   // since a hand holding a pen over a slide means one thing at a time.
@@ -692,6 +697,20 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
       currentInk = ink.snapshot("id");
       inkLaid = true;
       publishInk();
+    },
+    // A rectangle that caught something offers what one does with it. Copy
+    // leaves it where it is; delete takes it away and keeps it, so the same
+    // long press that pastes is also the way to put it back.
+    onPicked: (what) => {
+      if (!what) return void closePickMenu();
+      openPickMenu(what, [
+        ["Copy", () => (ink.copySelection(), closePickMenu())],
+        ["Delete", () => (ink.cutSelection(), closePickMenu())],
+      ]);
+    },
+    // A press held on empty slide, with something taken.
+    onOffer: ({ chunk, at, x, y }) => {
+      openPickMenu({ left: x, top: y, bottom: y }, [["Paste", () => (ink.pasteAt(chunk, at), closePickMenu())]]);
     },
   });
   inkRef = ink;
@@ -1148,6 +1167,9 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
   };
 
   const go = (dir) => {
+    // A selection belongs to the slide it was made on, and so does its menu.
+    ink.dropSelection();
+    closePickMenu();
     const all = slides();
     if (!all.length) return;
     // Which way the deck is moving, so a slide comes in from the side one is
@@ -1459,6 +1481,51 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
    * same switch `a` throws.
    */
   let penBtn = null;
+  /** The two-button menu a selection or a held press puts on the slide. */
+  let pickMenu = null;
+
+  const closePickMenu = () => {
+    pickMenu?.remove();
+    pickMenu = null;
+  };
+
+  /**
+   * A menu where the hand is looking, and nowhere else.
+   *
+   * It appears when a rectangle has caught something -- copy, delete -- and
+   * where a press is held on empty slide with something taken -- paste. It
+   * goes away by itself at the first sign that it was not wanted: the
+   * selection dropped, a stroke begun, the deck moved on, the tool changed.
+   * Nothing in it is reachable by the pen while it writes, since it is part
+   * of this view's own furniture.
+   */
+  const openPickMenu = (where, items) => {
+    closePickMenu();
+    if (!items.length) return;
+    pickMenu = document.createElement("div");
+    pickMenu.className = "slide-pick-menu";
+    for (const [label, run] of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        run();
+      });
+      pickMenu.appendChild(button);
+    }
+    preview.appendChild(pickMenu);
+    // Above the thing it acts on, and inside the pane whatever the slide's
+    // own position: a selection made against the top edge would otherwise
+    // put its menu off the screen.
+    const pane = preview.getBoundingClientRect();
+    const size = pickMenu.getBoundingClientRect();
+    const above = where.top - size.height - 10;
+    const left = Math.min(Math.max(where.left - pane.left, 8), Math.max(8, pane.width - size.width - 8));
+    const top = above > pane.top + 8 ? above - pane.top : Math.min(where.bottom - pane.top + 10, pane.height - size.height - 8);
+    pickMenu.style.left = `${Math.round(left)}px`;
+    pickMenu.style.top = `${Math.round(top)}px`;
+  };
 
   /**
    * The button wears the tool.
@@ -1500,6 +1567,7 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     if (name === "laser") {
       if (!laser.isOn()) laser.toggle();
     } else laser.off();
+    closePickMenu();
     if (name === "write") preview.dataset.slideInk = "1";
     else delete preview.dataset.slideInk;
     if (penBtn) penBtn.toggleAttribute("data-on", name !== "none");

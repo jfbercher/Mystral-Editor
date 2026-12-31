@@ -1561,6 +1561,38 @@ const SlideStyles = css`
     filter: drop-shadow(0 0 3px rgba(25, 113, 208, 0.9));
   }
 
+  /* The little menu a selection puts up: what one does with what was just
+     caught, where one is already looking. Two words, no icons -- these are
+     the only actions in this view that are not obvious as a shape. */
+  &.presenting > .slide-pick-menu {
+    position: absolute;
+    z-index: 7;
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.72);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  &.presenting > .slide-pick-menu button {
+    min-width: 62px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  &.presenting > .slide-pick-menu button:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  &.presenting.panorama > .slide-pick-menu {
+    display: none;
+  }
+
   /* Nothing to write on in the panorama. */
   &.presenting.panorama > .slide-pen-btn,
   &.presenting.panorama > .slide-pen-palette {

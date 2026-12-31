@@ -212,7 +212,7 @@ function segmentTo(previous, point) {
  * of, and a tap on a colour always moves a little. Writing on them would make
  * them unusable with the very tool they are there to configure.
  */
-const OWN_UI = ".slide-pen-btn, .slide-pen-palette, .ink-probe";
+const OWN_UI = ".slide-pen-btn, .slide-pen-palette, .ink-probe, .slide-pick-menu";
 
 export function inkOnlyMutations(records) {
   // Everything this module hangs on the pane belongs here too, and badly
@@ -231,7 +231,7 @@ export function inkOnlyMutations(records) {
   });
 }
 
-export function createSlideInk(preview, getSettings, { blocked = () => false, onChange = null } = {}) {
+export function createSlideInk(preview, getSettings, { blocked = () => false, onChange = null, onPicked = null, onOffer = null } = {}) {
   /** Strokes drawn on each slide, newest last, so that undo has a stack. */
   const strokes = new WeakMap();
   let drawing = null; // { layer, path, points, pointerId, chunk }
@@ -293,6 +293,10 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
   let picked = null;
   /** { kind, pointerId, from, origin } while the hand is drawing or moving it. */
   let dragging = null;
+  /** The press that may become an offer to paste. */
+  let offerTimer = 0;
+  /** The pointer whose press made an offer, until it is lifted. */
+  let offered = null;
   /** What the pen did, for the panel slides.inkDebug puts on a projection. */
   const stats = {
     down: 0,
@@ -598,12 +602,42 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     if (tool === "select" && frame) {
       const at = rawPointIn(frame, ev);
       if (picked && picked.chunk === chunk && within(at, picked.rect)) {
-        // Inside the rectangle the hand is carrying, not drawing.
+        // Inside the rectangle the hand is carrying, not drawing. A menu
+        // would be in the way of the very gesture it sits on.
         dragging = { kind: "move", pointerId: ev.pointerId, from: at, dx: 0, dy: 0 };
+        onPicked?.(null);
       } else {
         clearSelection();
+        // Said even when there was nothing chosen: an offer to paste may be
+        // standing with no selection behind it, and a fresh press anywhere
+        // is the plainest way of declining it.
+        onPicked?.(null);
         dragging = { kind: "rect", pointerId: ev.pointerId, from: at, chunk, layer, frame };
         showRect(layer, tidy(at, at));
+        // Held still somewhere empty, with something taken: the offer to put
+        // it down there. A press that travels is a rectangle being drawn and
+        // takes the offer back; this is why it is timed from here rather
+        // than from the lift.
+        offered = null;
+        if (clipboard) {
+          clearTimeout(offerTimer);
+          const pointerId = ev.pointerId;
+          const x = ev.clientX;
+          const y = ev.clientY;
+          offerTimer = setTimeout(() => {
+            offerTimer = 0;
+            if (!dragging || dragging.kind !== "rect") return;
+            layer.querySelector(":scope > rect.slide-select")?.remove();
+            dragging = null;
+            // Remembered rather than timed. Marking the moment the offer
+            // appears is no use: the click that would turn the page is not
+            // sent until the hand lets go, which is as long as the hand
+            // likes -- and a press held one second past the offer turned the
+            // page under the menu it had just put up.
+            offered = pointerId;
+            onOffer?.({ chunk, at, x, y });
+          }, 450);
+        }
       }
       trace(dragging.kind === "move" ? "carry" : "pick", ev);
       ev.stopPropagation();
@@ -739,12 +773,21 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     return box;
   };
 
-  /** Nothing chosen, nothing drawn to say so. */
+  /** Where a selection sits on the screen, for whoever puts furniture by it. */
+  const screenRect = (frame, rect) => ({
+    left: frame.left + rect.x0 / frame.sx,
+    right: frame.left + rect.x1 / frame.sx,
+    top: frame.top + rect.y0 / frame.sy,
+    bottom: frame.top + rect.y1 / frame.sy,
+  });
+
+  /** Nothing chosen, nothing drawn to say so, and the view told. */
   const clearSelection = () => {
     if (!picked) return;
     picked.layer?.querySelector(":scope > rect.slide-select")?.remove();
     for (const group of picked.groups) group.removeAttribute("data-selected");
     picked = null;
+    onPicked?.(null);
   };
 
   /** What the rectangle encloses, marked. */
@@ -753,6 +796,7 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     for (const group of groups) group.setAttribute("data-selected", "1");
     picked = { chunk, layer, frame, rect, groups };
     showRect(layer, rect);
+    if (groups.length) onPicked?.({ count: groups.length, ...screenRect(frame, rect) });
     return groups.length;
   };
 
@@ -766,6 +810,83 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     picked.rect = { x0: picked.rect.x0 + dx, y0: picked.rect.y0 + dy, x1: picked.rect.x1 + dx, y1: picked.rect.y1 + dy };
     showRect(picked.layer, picked.rect);
     onChange?.();
+  };
+
+  /**
+   * What was taken, until the editor closes.
+   *
+   * A selection copied or cut is kept as the data a stroke is made of --
+   * colour, width, trajectories -- moved so that the group's own corner is
+   * the origin, which is what lets it be put down anywhere, on any slide, at
+   * any size of screen. Empty when the editor opens, and cutting fills it,
+   * so a deletion can be put back by pasting it.
+   */
+  let clipboard = null;
+
+  const takeSelection = ({ cut }) => {
+    if (!picked || !picked.groups.length) return 0;
+    const box = picked.rect;
+    clipboard = {
+      width: box.x1 - box.x0,
+      height: box.y1 - box.y0,
+      strokes: picked.groups.map((group) => ({
+        color: group.getAttribute("stroke"),
+        width: Number(group.getAttribute("stroke-width")) || DEFAULTS.width,
+        pieces: Array.prototype.slice.call(group.querySelectorAll("path")).map((path) => shiftPath(path.getAttribute("d"), -box.x0, -box.y0)),
+      })),
+    };
+    const taken = picked.groups.length;
+    if (cut) {
+      const stack = strokes.get(picked.chunk);
+      for (const group of picked.groups) {
+        group.remove();
+        const at = stack ? stack.indexOf(group) : -1;
+        if (at >= 0) stack.splice(at, 1);
+      }
+      clearSelection();
+      onChange?.();
+    }
+    return taken;
+  };
+
+  /** The clipboard put down with its middle where the hand asked. */
+  const pasteAt = (chunk, where) => {
+    if (!clipboard || !chunk) return 0;
+    const layer = layerFor(chunk);
+    const frame = frameOf(layer);
+    if (!frame) return 0;
+    const dx = where.x - clipboard.width / 2;
+    const dy = where.y - clipboard.height / 2;
+    const laid = [];
+    for (const stroke of clipboard.strokes) {
+      const group = document.createElementNS(SVG_NS, "g");
+      group.setAttribute("class", "slide-stroke");
+      group.setAttribute("fill", "none");
+      group.setAttribute("stroke", stroke.color);
+      group.setAttribute("stroke-width", String(stroke.width));
+      group.setAttribute("stroke-linecap", "round");
+      group.setAttribute("stroke-linejoin", "round");
+      for (const piece of stroke.pieces) {
+        const path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("d", shiftPath(piece, dx, dy));
+        group.appendChild(path);
+      }
+      layer.appendChild(group);
+      if (!strokes.has(chunk)) strokes.set(chunk, []);
+      strokes.get(chunk).push(group);
+      laid.push(group);
+    }
+    // Put down and still in hand: the copy is selected where it landed, so
+    // it can be nudged into place straight away, and so that something
+    // visibly happened.
+    clearSelection();
+    const rect = { x0: dx, y0: dy, x1: dx + clipboard.width, y1: dy + clipboard.height };
+    for (const group of laid) group.setAttribute("data-selected", "1");
+    picked = { chunk, layer, frame, rect, groups: laid };
+    showRect(layer, rect);
+    onPicked?.({ count: laid.length, ...screenRect(frame, rect) });
+    onChange?.();
+    return laid.length;
   };
 
   /** The eraser passing over: whatever it touches goes, whole strokes at a time. */
@@ -797,6 +918,10 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     if (dragging && ev.pointerId === dragging.pointerId) {
       if (dragging.kind === "rect") {
         const at = rawPointIn(dragging.frame, ev);
+        if (offerTimer && (Math.abs(at.x - dragging.from.x) > 6 || Math.abs(at.y - dragging.from.y) > 6)) {
+          clearTimeout(offerTimer);
+          offerTimer = 0;
+        }
         showRect(dragging.layer, tidy(dragging.from, at));
       } else if (picked) {
         // Shown with a transform while the hand holds it, written into the
@@ -841,6 +966,11 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       trace("rescue", ev);
       if (!beginStroke(ev, { overControl: true })) return;
       stats.rescued += 1;
+      // Accepted is not the same as writing. The eraser and the rectangle
+      // both answer yes to a contact and open no stroke, so the rescue has
+      // to ask what it actually got before carrying on as if it had a line
+      // under the pen.
+      if (!drawing) return;
     }
     // Every sample the browser held back, or the event itself where that is
     // not offered: a fast stroke is reported once a frame, and a line drawn
@@ -909,6 +1039,13 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
   };
 
   const onPointerUp = (ev) => {
+    // The hand letting go of a press that made an offer. It asked for the
+    // menu, not for the next slide.
+    if (offered !== null && ev.pointerId === offered) {
+      offered = null;
+      lastDrawEnd = Date.now();
+      return;
+    }
     if (erasing && ev.pointerId === erasing.pointerId) {
       erasing = null;
       // An erasing contact ends like a stroke, as far as the deck is
@@ -920,6 +1057,8 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     if (dragging && ev.pointerId === dragging.pointerId) {
       const held = dragging;
       dragging = null;
+      clearTimeout(offerTimer);
+      offerTimer = 0;
       if (held.kind === "rect") {
         const rect = tidy(held.from, rawPointIn(held.frame, ev));
         const thin = rect.x1 - rect.x0 < 6 && rect.y1 - rect.y0 < 6;
@@ -1066,10 +1205,17 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     /** How many strokes the rectangle holds, for whoever wants to say so. */
     pickedCount: () => (picked ? picked.groups.length : 0),
     dropSelection: clearSelection,
+    /** Taken, with or without leaving the original behind. */
+    copySelection: () => takeSelection({ cut: false }),
+    cutSelection: () => takeSelection({ cut: true }),
+    hasClipboard: () => Boolean(clipboard && clipboard.strokes.length),
+    pasteAt,
     /** What the palette offers, and what is in force. */
     style: () => settings(),
     /** The colour picked by hand, if one was: the deck's own is not it. */
     chosenColor: () => chosen.color,
+    /** Likewise the weight, which the laser borrows when it is pointing. */
+    chosenWidth: () => chosen.width,
     /** What the palette chose. A null gives the deck its say back. */
     setStyle: ({ color, width } = {}) => {
       if (color !== undefined) chosen.color = color;
