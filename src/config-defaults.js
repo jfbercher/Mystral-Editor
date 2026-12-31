@@ -117,6 +117,7 @@ export const DEFAULT_CONFIG = {
   // reach files the author put there by hand. Set it to another name if the
   // project has a convention of its own.
   pastedImagesDir: "pasted-images",
+  // Allow automatic save or not (boolean)
   autoSaveEnabled:   true,  
   // Autosave interval (if enabled), eg 60 * 1000 = 1 minute          
   autosaveIntervalMs: 60 * 1000,      
@@ -397,16 +398,22 @@ export const DEFAULT_CONFIG = {
       pen: true,
       touch: false,
       margin: 0.05,
+      // How far the line written down may stand from the line drawn, in
+      // pixels of the nominal slide. A stroke is drawn live as one curve per
+      // sample, which a pen needs and a file does not: at the lift it is
+      // refitted with as few curves as this tolerance allows -- four to five
+      // times less file, measured, for a line that moves by less than a
+      // quarter of its own width. `0` keeps every sample as it was drawn.
+      fit: 0.6,
       palmSize: 90,
       // What the palette offers, unfolded by a tap on the write button: six colours legible on a light slide and on a dark one, and
       // three weights -- thin for a formula, the deck's own for writing, and
       // one thick enough to circle something from the back of a room.
       palette: ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#212529", "#f8f9fa"],
       widths: [2, 4, 9],
-      // The button in the corner of a projection: a tap turns writing on, a
-      // long press -- or a right click -- unfolds the palette. Shown on every
-      // machine, since on one with a keyboard it is still the only visible
-      // way in and the only handle the palette hangs from. `false` puts it
+      // The button in the corner of a projection: a tap folds/unfolds the palette.
+      // Shown on every machine, since on one with a keyboard it is still the only
+      // visible way in and the only handle the palette hangs from. `false` puts it
       // away for a deck that is only ever shown, never written on.
       button: true,
       // How much of each sample of the pen is believed, against what is

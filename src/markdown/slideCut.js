@@ -538,6 +538,9 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
         // more than drawing with a thumb. A deck shown on a machine with no
         // pen to hold says `touch: true` and gets the pen's rights for it.
         touch: touchSet === true || /^(true|on|yes)$/i.test(String(touchSet ?? "")),
+        // How far a settled stroke may stand from the drawn one, in pixels of
+        // the nominal slide. Zero keeps every sample as it was drawn.
+        fit: pick(block.fit, fm.inkFit, fm.inkfit, fm["ink-fit"], base.fit) ?? 0.6,
         // The strip down each side of the pane that always turns the page,
         // as a share of its width. Zero gives the whole pane to the tool.
         margin: pick(block.margin, fm.inkMargin, fm.inkmargin, fm["ink-margin"], base.margin) ?? 0.05,
