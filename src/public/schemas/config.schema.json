@@ -28,13 +28,13 @@
       "description": "Interval for inactivity check (eg 5 * 60 * 1000 = 5 minutes)",
       "type": "number"
     },
-    "autoSaveEnabled": {
-      "description": "Automatically save modified tabs (true/false)",
-      "type": "boolean"
-    },
     "pastedImagesDir": {
-      "description": "Where an image pasted into a document is written, relative to that document. A folder of its own makes cleaning up decidable: in a folder nothing else writes to, deleting what no document refers to any more is safe.",
+      "description": "Automatically save modified tabs (true/false) Where an image pasted into a document is written, relative to that document. A folder of its own rather than the project's images folder, and the reason is not tidiness: in a folder nothing else writes to, \"delete what no document refers to any more\" is a question one can answer without risk, while the same sweep over a general images folder would reach files the author put there by hand. Set it to another name if the project has a convention of its own.",
       "type": "string"
+    },
+    "autoSaveEnabled": {
+      "description": "Allow automatic save or not (boolean)",
+      "type": "boolean"
     },
     "autosaveIntervalMs": {
       "description": "Autosave interval (if enabled), eg 60 * 1000 = 1 minute",
@@ -56,6 +56,23 @@
       "description": "Image displayed if the image specified is not found",
       "type": "string"
     },
+    "docsUrl": {
+      "description": "Where the Documentation view points. The published pages by default; set this to a local build -- `myst start` in the docs folder, say -- to read them without a network, or to another address entirely.\n A site may refuse to be shown inside a frame, and gives no error when it does: the pane carries a line offering to open the address in the browser, which is the way out in that case.",
+      "type": "string"
+    },
+    "sectionTitles": {
+      "description": "The headings of the two sections the editor appends to a document: the notes collected from `[^label]` definitions, and the bibliography built from the cited keys. Both sections are generated rather than written, so their heading cannot be typed in the document -- hence this.\n A document overrides either of them from its own frontmatter, with a key of the same name, which is what a document in another language needs:\n sectionTitles: footnotes: Notes bibliography: Références\n mystmd reports it as a key it does not know and ignores it, which is exactly what it is -- nothing in an export depends on it.\n An empty string drops the heading, for a document that would rather write its own above a `[bibliography]` marker.",
+      "type": "object",
+      "properties": {
+        "footnotes": {
+          "type": "string"
+        },
+        "bibliography": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "shortcuts": {
       "description": "Keyboard shortcuts",
       "type": "object",
@@ -70,6 +87,33 @@
         },
         "newTab": {
           "description": "Open a new tab",
+          "type": "string"
+        },
+        "joinLines": {
+          "description": "Join the lines of the selection, or of the paragraph the caret is in: what a passage pasted from a PDF needs, every printed line arriving as its own. `j` for join. Free in the desktop application; in a browser on Windows and Linux, Chrome keeps Ctrl-Shift-J for its developer tools, which is one more reason these are configurable.",
+          "type": "string"
+        },
+        "bookmarkToggle": {
+          "description": "Place or remove a bookmark on the current line",
+          "type": "string"
+        },
+        "bookmarkNext": {
+          "description": "Move to the next bookmark",
+          "type": "string"
+        },
+        "bookmarkPrevious": {
+          "description": "Move to previous bookmark",
+          "type": "string"
+        },
+        "modeHelp": {
+          "description": "The documentation in a pane, which is the same view as the site, with another address. `h` for help, and free on the three platforms.",
+          "type": "string"
+        },
+        "modeSource": {
+          "description": "The source alone, and the published site in a pane. Empty: no letter is obviously theirs, and an unused binding is better than one taken from something else. Set either to bind it; the toolbar's tooltip follows.",
+          "type": "string"
+        },
+        "modeSite": {
           "type": "string"
         },
         "modeDual": {
@@ -94,6 +138,51 @@
     "editorPadding": {
       "description": "The space between the window and the editing and preview panes, as a CSS padding shorthand: one value for all four sides, two for vertical and horizontal, four for top, right, bottom, left. Nothing above and below by default -- that band of background reads as a frame around the panes -- and a little on the sides, where the text would otherwise touch the edge.",
       "type": "string"
+    },
+    "captionFontSize": {
+      "description": "The type size of figure and table captions, as a multiple of the text they sit under -- so it follows the document, the slide or the zoom without being set again. A caption smaller than the body is the usual typographic convention; \"1em\" puts it back at the size of the text. A slide may override it (slides.captionFontSize), and so may a single figure, with a \"% captionFontSize:\" comment written above it.",
+      "type": "string"
+    },
+    "textSizes": {
+      "description": "The ten LaTeX size commands, which exist here as roles and as directives -- {small}`…` inline, :::{small} around blocks -- with the ratio each one means, relative to the text that holds it. The defaults are LaTeX's own at 10pt, and they compound as LaTeX's do: a `small` inside a `Large` is small relative to what encloses it.\n What is set here governs the preview and the deck, and only those. A LaTeX export writes the name rather than the number -- `{\\Large …}` -- so the document class decides there, which is what one wants; a site reads the ratios from the stylesheet the editor installs beside its plugins. A name this table does not already know is ignored.",
+      "type": "object",
+      "properties": {
+        "tiny": {
+          "type": "number"
+        },
+        "scriptsize": {
+          "type": "number"
+        },
+        "footnotesize": {
+          "type": "number"
+        },
+        "small": {
+          "type": "number"
+        },
+        "normalsize": {
+          "type": "number"
+        },
+        "large": {
+          "type": "number"
+        },
+        "Large": {
+          "type": "number"
+        },
+        "LARGE": {
+          "type": "number"
+        },
+        "huge": {
+          "type": "number"
+        },
+        "Huge": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "topbarScale": {
+      "description": "The size of the buttons in the menu bar, as a multiplier of their normal 40px. It applies to the buttons alone -- their padding, their label and their icon -- and to nothing else in the interface, so a bar that is comfortable to aim at on a large display costs neither a larger title nor a smaller editing pane. The window zoom (Cmd/Ctrl +/-) remains what scales everything at once. The bar grows to hold the buttons; below 1 it keeps its height. Accepted from 0.6 to 3.",
+      "type": "number"
     },
     "statusBar": {
       "description": "The bar at the foot of the window: the branch, the counts, the dictionary in use and the file's path. Clicking the counts opens the full table of statistics. `false` removes it and gives its height back to the panes.",
@@ -205,16 +294,102 @@
           "description": "How big the text of a slide is, in pixels *of the nominal slide*. It is the one setting of this section one actually fiddles with, so it is a plain number rather than a stylesheet to override: a slide is read from the back of a room, and 16px -- a document's size -- is far too small. Everything on a slide is sized in em, so this one value scales headings, lists, maths and code together. It is nominal, so it does not depend on the width of the pane: 28 looks the same in a half-width panel and on the projector. Roughly 15 lines of body text fit at 28, 11 at 36.",
           "type": "number"
         },
+        "ink": {
+          "description": "Ink: what a pen writes on a projected slide. The colour and the width are read in pixels of the nominal slide, like everything else here, so a line keeps its weight relative to the text at any size of screen.\n `pen: false` gives the pen back to navigation, for a deck shown with a stylus and never written on: the annotation mode, `a`, then lets the mouse or a finger draw instead. Nothing is saved yet -- strokes live on the slides of this session.\n `palmSize` is how wide a touch has to be, in screen pixels, before it is a hand resting rather than a hand writing. Measured on an iPad: a fingertip is around 63, a palm 125 to 146, a pen tip 1. It matters most in the annotation mode, where touches are allowed to draw at all.",
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "width": {
+              "type": "number"
+            },
+            "pen": {
+              "type": "boolean"
+            },
+            "touch": {
+              "type": "boolean"
+            },
+            "margin": {
+              "type": "number"
+            },
+            "palmSize": {
+              "type": "number"
+            },
+            "palette": {
+              "description": "What the palette offers, unfolded by a tap on the write button: six colours legible on a light slide and on a dark one, and three weights -- thin for a formula, the deck's own for writing, and one thick enough to circle something from the back of a room.",
+              "type": "array"
+            },
+            "widths": {
+              "type": "array"
+            },
+            "button": {
+              "description": "The button in the corner of a projection: a tap folds/unfolds the palette. Shown on every machine, since on one with a keyboard it is still the only visible way in and the only handle the palette hangs from. `false` puts it away for a deck that is only ever shown, never written on.",
+              "type": "boolean"
+            },
+            "smooth": {
+              "description": "How much of each sample of the pen is believed, against what is already drawn. A pen reports more often than a hand moves, and the difference is tremor: pulling each sample a fraction of the way hears all of them and follows none exactly. Measured on a slow arc, 0.45 takes the wobble from 40 degrees a segment to 11, and costs a seventh of a frame of lag at 120Hz. 0.25 is smoother and begins to be felt at the tip; 1 writes the samples as they come.",
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "inkDebug": {
+          "description": "A panel of numbers over the projection, for working out why a pen behaves badly on a device that has no console. It says what the pen's events were, what became of them, and what the deck's own machinery was doing between two strokes. Set it in a deck's own `slides:` block while investigating, and take it out afterwards.",
+          "type": "boolean"
+        },
         "padding": {
           "description": "The margin inside a slide, as a CSS padding shorthand: one value for all four sides, two for vertical and horizontal, four for top, right, bottom, left. \"32px 56px\" keeps the sides and gives back a third of the height, which is where a dense slide runs out first -- and it is the space above the header and below the footer as much as around the body, since both sit inside it.",
           "type": "string"
         },
+        "slideTop": {
+          "description": "How far the content of every slide is shifted vertically, in pixels; a negative value pulls it up, which is what tightens the air a title or a first list leaves above itself. It adds to the padding rather than replacing a margin, so 0 means \"as written\" and leaving it out changes nothing. A slide overrides it for itself with a \"% slideTop:\" comment.",
+          "type": "number"
+        },
+        "captionFontSize": {
+          "description": "The caption size on a slide. Empty follows the document's own captionFontSize; a slide read from the back of a room often wants its captions smaller than a page does.",
+          "type": "string"
+        },
+        "tapZones": {
+          "description": "The tap zones of a deck being shown. Two independent questions, so two keys rather than one word trying to say both:\n who: \"touch\" (a finger or a pen, the default and the reason this exists -- on a tablet a tap advanced and nothing went back), \"all\" (a mouse too, for a lecturer who would rather click back than reach for the arrow), or \"none\". how: \"two\" (left is back, the rest forward -- what one can learn without being told) or \"four\", which adds the two a tablet used on its own still lacks: the top band of the screen opens the panorama and closes it again, and the bottom right corner, tapped twice within the second, leaves the talk. A corner because nobody taps there to say something, and twice because ending a lecture by accident is expensive.\n A deck may say so for itself with `tapZones:` in its `slides:` block, as either of these two or as the one-word shorthand (\"all full\"). The shares of the screen each zone takes are BACK_SHARE, TOP_SHARE, CORNER_W and CORNER_H in markdown/slidesView.js.",
+          "type": "object",
+          "properties": {
+            "who": {
+              "type": "string"
+            },
+            "how": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "header": {
-          "description": "A line across the top of every slide, and one across the foot, each in three parts separated by `|`: left, middle, right. An empty part takes no room, so `Course | | {n}` puts the title at one end and the number at the other, and `| {section} |` centres a section title on its own.\n Three placeholders are replaced: `{n}`, `{total}` and `{section}`. A part that mentions `{section}` is left out entirely on a slide that has no section, rather than leaving its punctuation stranded. Writing `{n}` anywhere takes the number out of the badge in the corner, so it cannot be shown twice. A literal pipe is written `\\\\|`.\n These are per deck far more often than per installation: a lecture title belongs in the document, not in the application. The frontmatter takes the same keys.",
+          "description": "A line across the top of every slide, and one across the foot, each in three parts separated by `|`: left, middle, right. An empty part takes no room, so `Course | | {n}` puts the title at one end and the number at the other, and `| {section} |` centres a section title on its own.\n Four placeholders are replaced: `{n}`, `{total}`, `{section}` and `{subsection}` -- the heading the deck is cut at, and the one immediately below it. A part that mentions either is left out entirely on a slide that has none, rather than leaving its punctuation stranded; since each part is filled on its own, `{section} | | {subsection}` keeps the section at the left end and lets only the right end go quiet. Writing `{n}` anywhere takes the number out of the badge in the corner, so it cannot be shown twice. A literal pipe is written `\\\\|`.\n These are per deck far more often than per installation: a lecture title belongs in the document, not in the application. The frontmatter takes the same keys.",
           "type": "string"
         },
         "footer": {
           "type": "string"
+        },
+        "laserColor": {
+          "description": "The laser pointer, which `l` turns on while projecting: a red dot that follows the mouse, and -- with the button held -- a stroke that fades by itself. Pointing at a term, circling it and underlining a line are the same gesture; nothing has to be erased afterwards.\n The width is a stroke width in screen pixels and the fade a duration in milliseconds. Screen pixels rather than slide units because what it draws is a gesture made on the projector, not a part of the slide. A second and a half is long enough to close a circle and see it whole, and short enough that the slide is clean again by the next sentence.\n The stroke is drawn while the button is held, or while `laserKey` is -- \"Shift\", \"Alt\", \"Control\" or \"Meta\". The key is not a convenience: a laptop trackpad has a button that cannot comfortably be held down while the finger moves, and a presenter remote has no pointer at all.",
+          "type": "string"
+        },
+        "laserWidth": {
+          "type": "number"
+        },
+        "laserFade": {
+          "type": "number"
+        },
+        "laserKey": {
+          "type": "string"
+        },
+        "laserGlow": {
+          "description": "The halo around the dot, as a multiple of the dot's own radius, which is itself a little over the stroke width. 0 leaves a bare dot; 2.2 is the soft glow a bright laser leaves on a wall.",
+          "type": "number"
+        },
+        "duration": {
+          "description": "The length of the talk in minutes, which `{remaining}` counts down from and then past, negative. Zero means no countdown.",
+          "type": "number"
         },
         "headerStyle": {
           "description": "CSS declarations, applied to the header and footer as they stand -- \"font-size: 18px; color: #888; border-bottom: 1px solid #ddd\". The browser parses them and drops what it does not understand, and they cannot reach anything but the element they are given to.",
@@ -229,11 +404,11 @@
           "type": "string"
         },
         "progress": {
-          "description": "Fill the header or the footer to the share of the deck already shown, as a progress bar that costs no height. The footer carries it, or the header when there is no footer. True unless a deck turns it off.",
+          "description": "How far through the deck one is, drawn as the background of the footer -- or of the header, when a deck has no footer -- filled to the share already shown. A bar of its own was the alternative; this one costs no height, which on a slide is the scarcest thing there is. It needs a header or a footer to live in, so a deck with neither simply does not show one.",
           "type": "boolean"
         },
         "progressColor": {
-          "description": "The fill of that bar, as any CSS colour. Empty uses a translucent blue, chosen so the line over it stays readable; a solid colour is fine if the furniture carries no text.",
+          "description": "The fill of that bar, as any CSS colour. Empty uses a translucent blue, chosen so the line written over it stays readable; a solid colour reads more sharply and is the better choice when the furniture carries no text. The deck's headerStyle or footerStyle is applied inline and so still wins over both.",
           "type": "string"
         },
         "verticalAlign": {
@@ -262,6 +437,20 @@
       },
       "additionalProperties": false
     },
+    "jupyter": {
+      "description": "The cell engine: which `jupyter`, and where to find it. Same convention as `export.mystPath`—the name alone means “search,” while a path means “this one and no other.” On macOS, an application launched from the Finder does not inherit any terminal PATH, and `conda init` only works in an interactive shell: without this search, a Jupyter installed in a conda environment is invisible.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "searchPaths": {
+          "description": "Additional path patterns, in addition to those the program already recognizes. Wildcards are allowed here: “/opt/*/envs/*/bin/jupyter”.",
+          "type": "array"
+        }
+      },
+      "additionalProperties": false
+    },
     "export": {
       "description": "Tauri-only export menu.",
       "type": "object",
@@ -269,6 +458,14 @@
         "mystPath": {
           "description": "Command used to invoke mystmd. It is run through a login shell, so the plain name works as long as it is on the PATH of your shell profile; set an absolute path here if it is installed somewhere unusual.",
           "type": "string"
+        },
+        "beamerScale": {
+          "description": "How much larger than the deck the Beamer export sets its type.\n 1 keeps the deck's own proportions: the conversion goes through the width -- a 1280px slide becomes Beamer's 160mm, so a pixel is worth 0.356pt -- and type that fills a slide on screen is the same share of the page on paper. LaTeX sets more tightly than a browser, with less leading and closer lists, so the same content leaves the page emptier than the slide was. Whether that wants correcting is a judgement about the room rather than a measurement, so it is a number here: 1.25 is a reasonable place to start if the pages look half empty.",
+          "type": "number"
+        },
+        "beamerVspace": {
+          "description": "Whether the deck's \"% slide-vspace\" nudges are carried into the Beamer export. They are not, by default, and the reason is not a matter of scale: a nudge is written against the slide view's own spacing, where a chunk is a flex column whose margins do not collapse -- a paragraph's bottom margin and the next block's top margin add up, and a \"-1em\" is what cancels that addition. LaTeX never made it, so the same nudge lands on spacing that is already tight and takes a whole line out of it. Set to true to carry them anyway, scaled like the rest.",
+          "type": "boolean"
         },
         "nodePath": {
           "description": "Interpreter myst must run under. mystmd is a node script whose shebang resolves `node` through the PATH, and the PATH of a login shell is not the one your terminal shows: leave this empty and the editor looks for the newest node it can find the first time myst reports none, then records it here.",
