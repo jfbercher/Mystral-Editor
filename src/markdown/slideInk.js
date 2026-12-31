@@ -961,6 +961,14 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
       // investigation down a false trail for a day.
       const touching = ev.pressure > 0 || (ev.buttons & 1) === 1;
       if (!touching && !(settings().touch === true && !sawPenPressure)) return;
+      // Only writing is rescued. A pen reports movement while it is held
+      // still -- there is always a tremor -- and with the rectangle in hand
+      // that woke a fresh selection under a press that was busy offering to
+      // paste: the menu appeared and vanished in the same breath, on a
+      // tablet and never with a mouse, which does not move when nobody
+      // moves it. The eraser and the rectangle lose nothing by this: their
+      // contact is answered at the press and has no stroke to lose.
+      if (tool !== "write") return;
       stats.strayMoves += 1;
       record("m", ev, " stray");
       trace("rescue", ev);
@@ -1148,11 +1156,22 @@ export function createSlideInk(preview, getSettings, { blocked = () => false, on
     // since this is WebKit's own mechanism, and in writing and laser modes
     // alike, since this guard never asked which tool was in hand. Scribble
     // has nothing to steal where nothing is being written.
-    if (tool === "none") return;
-    // A Touch carries the coordinates an event does, which is all either of
-    // these asks of it: on a slide, and not in the strip the deck keeps for
-    // turning the page -- where swallowing the click is exactly the harm.
-    if (!touches.some((touch) => chunkAt(preview, touch) && !blocked(touch))) return;
+    // And only while a stroke is actually open.
+    //
+    // Cancelling a touchmove costs the click iOS would synthesize, and this
+    // guard was paying that price for every contact the pen made -- so a tap
+    // meant to turn the page, or the double tap in the corner that leaves
+    // the projection, was answered by nothing at all. Narrowing it by place
+    // was not enough, because the places where a tap must keep its click are
+    // not the places where ink is refused.
+    //
+    // A stroke being open is the honest condition, and it is sufficient for
+    // what the guard exists to do: iPadOS withholds the contact that follows
+    // a stroke it is still reading, so cancelling during the stroke in hand
+    // is what lets the next one through -- the bar of a handwritten A, drawn
+    // straight after the two diagonals. A contact that writes nothing has no
+    // next contact to protect.
+    if (!drawing) return;
     if (ev.cancelable) ev.preventDefault();
   };
   /**
