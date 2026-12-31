@@ -467,7 +467,7 @@ export const DEFAULT_CONFIG = {
     // as either of these two or as the one-word shorthand ("all full").
     // The shares of the screen each zone takes are BACK_SHARE, TOP_SHARE,
     // CORNER_W and CORNER_H in markdown/slidesView.js.
-    tapZones: { who: "touch", how: "two" },
+    tapZones: { who: "touch", how: "four" },
     // A line across the top of every slide, and one across the foot, each in
     // three parts separated by `|`: left, middle, right. An empty part takes
     // no room, so `Course | | {n}` puts the title at one end and the number
