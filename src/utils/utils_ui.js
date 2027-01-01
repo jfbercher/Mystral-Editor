@@ -9,6 +9,112 @@
 // Dans les deux cas une croix de fermeture est ajoutée, et la touche Échap
 // ferme le toast.  Avec une durée non nulle et sans action, le comportement
 // d'origine est inchangé.
+/**
+ * One line asked for, with somewhere to type it.
+ *
+ * `window.prompt` would have done, in a browser. The desktop build's webview
+ * does not implement it on every platform -- it answers null without showing
+ * anything, which is a dialog that silently never appears -- so the editor
+ * asks for itself. Returns the text, or null if the question was dismissed.
+ *
+ * Escape and the backdrop both mean no, Enter means yes, and the field has
+ * the focus on the way in: a question one has to reach for the mouse to
+ * answer is a question asked badly.
+ */
+export function askForText({ title, placeholder = "", value = "", confirm = "OK" } = {}) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement("div");
+    Object.assign(backdrop.style, {
+      position: "fixed",
+      inset: "0",
+      background: "rgba(0,0,0,0.45)",
+      zIndex: "10000",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+    });
+
+    const box = document.createElement("div");
+    Object.assign(box.style, {
+      background: "#ffffff",
+      color: "#111111",
+      padding: "18px",
+      borderRadius: "10px",
+      boxShadow: "0 12px 40px rgba(0,0,0,0.35)",
+      width: "min(34rem, calc(100vw - 40px))",
+      display: "flex",
+      flexDirection: "column",
+      gap: "12px",
+      font: "14px -apple-system, system-ui, sans-serif",
+    });
+
+    const label = document.createElement("div");
+    label.textContent = title ?? "";
+    label.style.fontWeight = "600";
+
+    const field = document.createElement("input");
+    field.type = "text";
+    field.placeholder = placeholder;
+    field.value = value;
+    Object.assign(field.style, {
+      padding: "8px 10px",
+      border: "1px solid #b9c0c7",
+      borderRadius: "6px",
+      font: "inherit",
+      width: "100%",
+      boxSizing: "border-box",
+    });
+
+    const row = document.createElement("div");
+    Object.assign(row.style, { display: "flex", justifyContent: "flex-end", gap: "8px" });
+    const button = (text, primary) => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.textContent = text;
+      Object.assign(element.style, {
+        padding: "7px 14px",
+        borderRadius: "6px",
+        border: primary ? "none" : "1px solid #b9c0c7",
+        background: primary ? "#1971c2" : "#ffffff",
+        color: primary ? "#ffffff" : "#111111",
+        font: "inherit",
+        cursor: "pointer",
+      });
+      return element;
+    };
+    const cancel = button("Cancel", false);
+    const ok = button(confirm, true);
+    row.append(cancel, ok);
+    box.append(label, field, row);
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    field.focus();
+    field.select();
+
+    let settled = false;
+    const settle = (answer) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey, true);
+      backdrop.remove();
+      resolve(answer);
+    };
+    const onKey = (ev) => {
+      if (ev.key === "Escape") settle(null);
+      else if (ev.key === "Enter" && document.activeElement === field) settle(field.value.trim() || null);
+      else return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    document.addEventListener("keydown", onKey, true);
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) settle(null);
+    });
+    cancel.addEventListener("click", () => settle(null));
+    ok.addEventListener("click", () => settle(field.value.trim() || null));
+  });
+}
+
 export function showToast(message, type = "success", duration = 2000, action = null) {
   // Supprime un éventuel toast déjà présent
   const existingToast = document.getElementById("app-toast");

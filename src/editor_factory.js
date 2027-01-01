@@ -52,13 +52,16 @@ const room = urlParams.get("room") || "0";
 const username = urlParams.get("username") || Math.floor(Math.random() * 1000).toString();
 const color = usercolors[Math.floor(Math.random() * usercolors.length)];
 
+/** A `?bundle=` is followed once, by whichever tab is ready first. */
+let bundleOpened = false;
+
 const collabEnabled = !(import.meta.env.VITE_COLLAB == "OFF") && urlParams.get("collab") != "false";
 const collabUrl = import.meta.env.VITE_WS_URL ?? urlParams.get("collab_server");
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 import * as mystExport from "./utils/local_utils/mystExport.js";
-import { showToast } from "./utils/utils_ui.js";
+import { showToast, askForText } from "./utils/utils_ui.js";
 // Pour l'effet de bord seul : expose window.mystralJupyterKernels(), la sonde
 // du point 50 du backlog. Rien n'en dépend ; elle répond à la question « cette
 // machine a-t-elle des noyaux, et mon PATH les voit-il ? ».
@@ -147,6 +150,25 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
       // detail of how it travelled.
       options: async () => [
         ...(await tab.getRecentFileOptions(config.recentFilesMax, openFileHandleInTab)),
+        {
+          id: "open-bundle-url",
+          text: "🌐 Open a parcel from a link…",
+          action: async () => {
+            const address = await askForText({
+              title: "Open a course parcel from the web",
+              placeholder: "https://example.org/cours/Graphical_models.myst.zip",
+              confirm: "Open",
+            });
+            if (!address) return;
+            try {
+              const opened = await tab.openBundleFromUrl(address);
+              if (opened) await openFileHandleInTab(opened);
+            } catch (err) {
+              console.warn("[parcel] the link could not be opened:", err);
+              showToast(err?.message ?? "This link could not be opened.", "error", 9000);
+            }
+          },
+        },
         {
           id: "open-bundle",
           text: "📦 Open a parcel…",
@@ -642,6 +664,25 @@ export function mountEditor(mnt_options) {
               await tab.loadCommentsForCurrentFile();
             }
             tab.setEditorReady(true);
+            // A course published at an address, opened by following it.
+            //
+            // `?bundle=` is what makes a parcel a way of distributing a
+            // course rather than only of carrying one: a link sent to a
+            // class opens the deck, its figures and its annotations, on
+            // whatever machine follows it, each keeping its own afterwards.
+            // Only the first tab, and only once -- a reload should reopen
+            // what is already there rather than fetch it again.
+            const bundleParam = urlParams.get("bundle");
+            if (bundleParam && !bundleOpened) {
+              bundleOpened = true;
+              try {
+                const opened = await tab.openBundleFromUrl(bundleParam);
+                if (opened) await openFileHandleInTab(opened);
+              } catch (err) {
+                console.warn("[parcel] the link in the address could not be opened:", err);
+                showToast(err?.message ?? "The parcel in this address could not be opened.", "error", 9000);
+              }
+            }
             // Here the shadowRoot exists, then 
             effect(() => {
               const shadowRoot = document.getElementById(editorId)?.shadowRoot;

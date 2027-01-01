@@ -976,6 +976,41 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
     return `${into}/${inside}`;
   };
 
+  /**
+   * A parcel fetched from a link.
+   *
+   * A course published on a site becomes a thing one opens from anywhere,
+   * on any machine, each keeping its own annotations afterwards -- which is
+   * the point of the parcel being one file. What comes back is opened the
+   * way a parcel chosen by hand is: unpacked into a folder on a desktop,
+   * mounted in memory in a browser.
+   *
+   * A link to another site answers only if that site allows it, which is a
+   * server's decision and not this editor's. The message says so rather than
+   * leaving one to wonder, since nothing here can be done about it.
+   */
+  tab.openBundleFromUrl = async (url) => {
+    const address = String(url ?? "").trim();
+    if (!address) return null;
+    let blob;
+    try {
+      const answer = await fetch(address, { redirect: "follow" });
+      if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+      blob = await answer.blob();
+    } catch (err) {
+      const why = String(err?.message ?? err);
+      const crossOrigin = /fetch|NetworkError|CORS|Failed/i.test(why);
+      throw new Error(
+        crossOrigin
+          ? `${address} could not be read. A site has to allow other pages to read its files; this one does not, or the address is wrong.`
+          : `${address}: ${why}.`,
+      );
+    }
+    const leaf = address.split("?")[0].split("#")[0].split("/").pop() || "parcel.zip";
+    const file = new File([blob], leaf, { type: blob.type || "application/zip" });
+    return isTauri ? await tab.unpackBundle(file) : await tab.mountBundle(file);
+  };
+
   tab.saveWithCompanions = async () => {
     const saved = await tab.smartSave();
     if (saved === false) return false;
