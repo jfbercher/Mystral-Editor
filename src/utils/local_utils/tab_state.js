@@ -289,7 +289,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
     // is in becomes its own. Both halves are `syncDocumentMode`; it does
     // nothing while the editor is not mounted, which is the start-up path,
     // where the mode is chosen as the editor is built instead.
-    syncDocumentMode(editorId, tab.currentFileHandle);
+    syncDocumentMode(editorId, tab.currentFileKey ?? tab.currentFileHandle);
     onFileChanged?.();
   };
 

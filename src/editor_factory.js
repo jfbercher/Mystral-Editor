@@ -437,7 +437,7 @@ export function mountEditor(mnt_options) {
   // there is no document to ask -- a new file. "Slides" is restorable here and
   // not in `allowedModes`, where it would have reopened a plain note as a deck
   // because a deck happened to be the last thing looked at. See utils/viewMode.
-  const documentMode = modeForDocument(tab.currentFileHandle);
+  const documentMode = modeForDocument(tab.currentFileKey ?? tab.currentFileHandle);
 
   // export function mountEditor({ editorId, tab, container, initialContent, editorOptions, getAllEditorIds, updateTabLabel }) {
    MystEditor(
@@ -480,7 +480,7 @@ export function mountEditor(mnt_options) {
         // later would be remembered without knowing about any of this.
         effect(() => {
           const mode = state.options.mode.value;
-          rememberDocumentMode(tab.currentFileHandle, mode);
+          rememberDocumentMode(tab.currentFileKey ?? tab.currentFileHandle, mode);
         });
         // The running site follows the runs. A run is the moment the outputs
         // change, and the only one the editor can see -- an output is not a

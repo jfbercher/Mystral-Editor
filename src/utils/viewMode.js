@@ -21,6 +21,8 @@
  * a quota, and a view mode is not worth an exception on the way to a tab.
  */
 
+import { workingDirectory } from "./local_utils/fs.js";
+
 const KEY = "myst/doc-modes";
 
 /** How many documents are remembered, most recently read first. */
@@ -59,9 +61,24 @@ function write(list) {
   }
 }
 
-/** A path, as the key it is stored under; anything else has no memory. */
-function keyOf(handleOrPath) {
-  return typeof handleOrPath === "string" && handleOrPath ? handleOrPath : null;
+/**
+ * A document, as the key it is stored under.
+ *
+ * A string is taken as it comes -- the application passes the key the rest of
+ * the editor stores a document under, a path in the desktop build and
+ * `folder_file` in a browser. Taking the file handle instead was the whole of
+ * a defect: a handle is a string only in the desktop build, so on the web
+ * every document had no key, nothing was ever written down, and a deck closed
+ * as a deck came back as a dual pane. A handle is still accepted, and read
+ * the same way the rest of the editor reads one.
+ */
+function keyOf(document) {
+  if (typeof document === "string") return document || null;
+  if (!document || typeof document !== "object") return null;
+  const name = document.name;
+  if (!name) return null;
+  const folder = typeof workingDirectory?.value?.name === "string" ? workingDirectory.value.name : "";
+  return folder ? `${folder}_${name}` : name;
 }
 
 /** The mode this document was last read in, or null. */
