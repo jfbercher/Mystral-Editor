@@ -186,6 +186,18 @@ In web mode (outside Tauri), file access goes through the browser File System Ac
 
 Each tab's state (file name, dirty flag, Yjs comments) is saved and restored across sessions. A tab marked *dirty* (unsaved changes) is shown visually in the tab bar.
 
+### A course as one parcel
+
+A document is never alone: annotations beside it, a bibliography it cites, figures it shows, and — when it runs Python — a cache of what its cells printed. **📦 Export doc parcel**, in the save menu, gathers all of that into one `.zip` named after the document; **📦 Open a parcel…**, under the open button with the recent files, reads one back — opening a parcel is opening a document, and the fact that it arrived zipped is a detail of how it travelled. What the folder does not hold is named in the message rather than quietly left out, so a figure that did not travel is known about before the lecture rather than during it.
+
+It is a zip and not an invented extension, deliberately: a parcel one cannot open without this editor is a trap, where the Files app on a tablet and the Finder on a desktop both unpack a `.zip` with one tap. A parcel packed by hand that way is read too, the folder it carries being taken as its root, so figures are found under the names the document asks for. Text is compressed and images are not, since a PNG is already deflated and a second pass only costs time.
+
+A parcel also opens **from a link**. **🌐 Open a parcel from a link…**, beside the other, asks for an address and opens what comes back; and an address of the form `…/?bundle=https://example.org/cours/Graphical_models.myst.zip` opens it on the way in, which is what turns a parcel from a way of carrying a course into a way of handing one out: the link opens the document, its figures and its annotations on whatever machine follows it, each keeping its own from then on. A site has to allow other pages to read its files for this to work at all — a server's decision, not the editor's — and when it refuses, the message says so rather than leaving one to wonder.
+
+A file chosen by hand may be anything at all, so each way of not being a parcel is told apart and said plainly: not an archive, an empty archive, or an archive of something else — the last one names what it holds instead.
+
+Opening one does the thing the machine can do. A desktop unpacks it into a folder you choose, so the course ends up as files you can edit, commit and back up; if something of the same name is already there, you are asked whether to overwrite it or to unpack into a folder of its own, because overwriting last year's notes is not a thing to discover afterwards. A browser mounts the parcel as a folder that exists only in memory — the same read-only folder it already works in on a tablet, where a folder can only be read — so the figures resolve and the companions are found without anything being written anywhere.
+
 ### Changes made outside the editor
 
 The editor notes when a file was last written, as it reads it and after each of its own saves. If the file has been written by something else in the meantime — another editor, a `git checkout` or `git pull`, a script, the same document open in a second window — saving stops to ask, with three ways out: save anyway, which replaces what is on disk; reload from disk, which replaces what is in the editor, unsaved changes included; or leave both alone, which is what you want when neither version is expendable — *Save As* then keeps yours under another name and the two can be compared.
