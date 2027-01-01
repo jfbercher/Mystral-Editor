@@ -133,10 +133,10 @@ async function loadSidecarFromWorkdir(fileName) {
  * @param {string} filePath   Tauri: absolute path; Web: ignored (uses currentFileName)
  * @param {string} fileName   Current document filename (e.g. "document.md")
  */
-export async function saveSidecarToFile(filePath, fileName, editorId = "") {
+export async function saveSidecarToFile(filePath, fileName, editorId = "", { download = false } = {}) {
   if (countCells(editorId) === 0) {
     console.log("[sidecar] no code cell in this document — skipping");
-    return;
+    return "none";
   }
   const cells = collectCellOutputs(editorId);
   const space = await whenEditorPythonSpace(editorId);
@@ -167,17 +167,40 @@ export async function saveSidecarToFile(filePath, fileName, editorId = "") {
     } else {
       const ok = await writeSidecarToWorkdir(fileName, data);
       if (!ok) {
-        // Fallback to IDB when workingDirectory not yet granted
+        // Nothing writable here. The cache is kept where it can be kept, and
+        // -- when the caller says a download is wanted, which only an
+        // explicit ask does -- it leaves as a file of its own, because a
+        // machine that cannot write a folder is usually a machine one is
+        // carrying work off.
         await idbSet(IDB_SIDECAR_PREFIX + fileName, data);
         console.log(`[sidecar] saved to IndexedDB (no workingDirectory): ${n} cell(s)${nsCount ? `, ${nsCount} vars` : ""}`);
-        return;
+        if (download) {
+          offerSidecarDownload(fileName, data);
+          return "download";
+        }
+        return "stored";
       }
     }
     console.log(`[sidecar] saved to file: ${n} cell(s)${nsCount ? `, ${nsCount} vars` : ""}`);
+    return "file";
   } catch (e) {
     console.warn("[sidecar] saveSidecarToFile failed:", e);
+    return "lost";
   }
 }
+
+/** The cache as a file of its own, where no folder can be written to. */
+function offerSidecarDownload(fileName, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = getSidecarName(fileName);
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+/** The name the cache takes beside a document, for whoever has to say it. */
+export const sidecarName = getSidecarName;
 
 // ── Apply on load ─────────────────────────────────────────────────────────────
 

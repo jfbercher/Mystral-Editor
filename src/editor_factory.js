@@ -194,10 +194,15 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
             window.location.reload();
           },
         },
+        // The document and everything that belongs to it: the cell outputs,
+        // the annotations. One entry rather than one per companion, each
+        // written only if it exists -- and, on a browser that was given no
+        // writable folder, each downloaded, since that is the machine one is
+        // usually carrying work off.
         (!isTauri ? {
-          id: "save-with-sidecar",
-          text: "💾🐍 Save with Python outputs",
-          action: async () => { await tab.saveSidecarToFile(); },
+          id: "save-with-companions",
+          text: "💾📎 Save with companions",
+          action: async () => { await tab.saveWithCompanions(); },
         } : null),
       ].filter(Boolean),
     },

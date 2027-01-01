@@ -62,6 +62,16 @@ const kept = new Map();
  */
 const onFile = new Map();
 
+/**
+ * What was last sent out as a file, by document.
+ *
+ * Only the strokes are compared, never the stamp the file carries: the point
+ * is whether the annotations changed, and a second copy of the same ink is
+ * noise -- on a machine where "writing a file" means a download, it is a
+ * prompt to answer for nothing.
+ */
+const lastSent = new Map();
+
 export function rememberInk(editorId, data) {
   if (data && typeof data === "object") kept.set(editorId ?? "", data);
 }
@@ -123,17 +133,24 @@ export async function saveInk(filePath, fileName, editorId, { download = false }
   if (!data || !data.slides || !Object.keys(data.slides).length) return "empty";
   const body = fileBody(data.slides, data.size);
   const key = IDB_PREFIX + (fileName || filePath || "document.md");
+  const drawn = JSON.stringify(body.slides);
   try {
     if (isTauri() && filePath) {
       await writeBesideFile(filePath, body);
+      lastSent.set(key, drawn);
       return "file";
     }
-    if (await writeInWorkdir(fileName || filePath, body)) return "file";
+    if (await writeInWorkdir(fileName || filePath, body)) {
+      lastSent.set(key, drawn);
+      return "file";
+    }
     // Nothing writable: the browser's own storage keeps it for next time, and
     // the file itself goes wherever the document went.
     await idbSet(key, body);
     if (download) {
+      if (lastSent.get(key) === drawn) return "unchanged";
       offerDownload(fileName || filePath, body);
+      lastSent.set(key, drawn);
       return "download";
     }
     return "stored";

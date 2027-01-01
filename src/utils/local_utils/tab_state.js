@@ -28,10 +28,10 @@ import {
   loadFileFromPathParam, 
   saveBackupFile
 } from './fs.js';
-import { loadSidecar, applySidecarOutputs, scheduleNamespaceRestore, saveSidecarWithNamespace, saveSidecarToFile } from "./sidecar.js";
+import { loadSidecar, applySidecarOutputs, scheduleNamespaceRestore, saveSidecarWithNamespace, saveSidecarToFile, sidecarName } from "./sidecar.js";
 // Annotations drawn on the deck. Beside the cell-output sidecar and never
 // inside it: that one is a cache and may be deleted, a year of ink may not.
-import { saveInk, loadInk } from "./inkSidecar.js";
+import { saveInk, loadInk, inkName } from "./inkSidecar.js";
 import { convertNotebookToMyst, convertMystToNotebook } from "../ipynb2mystLib.js";
 import { foldFrontmatter, shouldFoldFrontmatter } from "../../extensions/frontmatterFold.js";
 import { syncDocumentMode } from "../viewMode.js";
@@ -809,12 +809,27 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
       tab.markSaved(editorText);
       await tab.saveCommentsForCurrentFile();
       if (!skipSidecar) saveSidecarWithNamespace(tab.currentFileHandle, editorId).catch(e => console.warn('[sidecar] save failed:', e));
-      saveInk(tab.currentFileHandle, tab.currentFileName, editorId).catch((e) => console.warn("[ink] save failed:", e));
-      showToast(`Save: ${tab.currentFileName} successful.`);
+      const inkHow = await saveInk(tab.currentFileHandle, tab.currentFileName, editorId).catch((e) => {
+        console.warn("[ink] save failed:", e);
+        return "lost";
+      });
+      showToast(`Save: ${tab.currentFileName} successful.${inkSaid(inkHow)}`);
       console.log(`Saved (Tauri): ${tab.currentFileName}`);
     } else if (isFallbackHandle(tab.currentFileHandle)) {
       // <input type="file"> grants no write-back permission, so the only way to
       // keep the changes is to download a copy.
+      //
+      // Which an autosave must never do. On an iPad, where a folder can only
+      // be read as a snapshot, every document opened is a fallback handle --
+      // so each autosave tick was downloading the document and, behind it,
+      // the annotations, over and over, for a save nobody had asked for.
+      // What can be kept without asking is kept: the ink in the browser's
+      // own storage here, the cell outputs by the autosave itself just
+      // after. The document waits for a save the hand asked for.
+      if (!interactive) {
+        saveInk(null, tab.currentFileName, editorId).catch((e) => console.warn("[ink] autosave keep failed:", e));
+        return false;
+      }
       return await tab.saveAs();
     } else {
       if (!(await clearedToWrite(interactive))) return false;
@@ -825,16 +840,66 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
       tab.markSaved(editorText);
       await tab.saveCommentsForCurrentFile(); 
       if (!skipSidecar) saveSidecarWithNamespace(tab.currentFileKey, editorId).catch(e => console.warn('[sidecar] save failed:', e));
-      saveInk(null, tab.currentFileName, editorId).catch((e) => console.warn("[ink] save failed:", e));
-      showToast(`Save: ${tab.currentFileName} successful.`);
+      const inkHow = await saveInk(null, tab.currentFileName, editorId).catch((e) => {
+        console.warn("[ink] save failed:", e);
+        return "lost";
+      });
+      showToast(`Save: ${tab.currentFileName} successful.${inkSaid(inkHow)}`);
       console.log(`Saved: ${tab.currentFileName}`);
     }
     return true;
   };
 
-  tab.saveSidecarToFile = async () => {
-    await saveSidecarToFile(tab.currentFileHandle, tab.currentFileName, editorId);
-    showToast(`Save: ${tab.currentFileName} with sidecar successful.`);
+  /**
+   * What became of a companion, in words.
+   *
+   * A companion is written without being asked, wherever it can be, and a
+   * save that says nothing about it leaves one wondering -- a browser that
+   * was granted no writable folder keeps it in its own storage, which is a
+   * real answer but an invisible one.
+   */
+  const went = (what, name, how) => {
+    if (how === "file") return `${what} beside it (${name})`;
+    if (how === "download") return `${what} downloaded (${name})`;
+    if (how === "stored") return `${what} kept in this browser only`;
+    if (how === "unchanged") return `${what} unchanged`;
+    if (how === "lost") return `${what} could not be kept`;
+    return "";
+  };
+  const inkSaid = (how) => {
+    const said = went("annotations", inkName(tab.currentFileName), how);
+    return said ? ` And ${said}.` : "";
+  };
+
+  /**
+   * The document and everything that belongs to it, by an explicit ask.
+   *
+   * One entry rather than one per companion: two menu items that each saved
+   * "the document and one of its files" were an invitation to forget the
+   * other. Each writes itself only if it exists -- no code cell, no cache;
+   * nothing drawn on the deck, no annotations -- and where no folder can be
+   * written to, which is every browser on an iPad, each leaves as a download
+   * of its own, since that is the machine one is usually carrying work off.
+   * Annotations that have not changed since they last left are not sent
+   * again: a second copy of the same ink is a prompt to answer for nothing.
+   */
+  tab.saveWithCompanions = async () => {
+    const saved = await tab.smartSave();
+    if (saved === false) return false;
+    const inkHow = await saveInk(isTauri ? tab.currentFileHandle : null, tab.currentFileName, editorId, { download: !isTauri }).catch((e) => {
+      console.warn("[ink] save failed:", e);
+      return "lost";
+    });
+    const cacheHow = await saveSidecarToFile(tab.currentFileHandle, tab.currentFileName, editorId, { download: !isTauri }).catch((e) => {
+      console.warn("[sidecar] save failed:", e);
+      return "lost";
+    });
+    const parts = [
+      went("annotations", inkName(tab.currentFileName), inkHow),
+      went("Python outputs", sidecarName(tab.currentFileName), cacheHow),
+    ].filter(Boolean);
+    showToast(parts.length ? `Saved ${tab.currentFileName}: ${parts.join(", ")}.` : `Saved ${tab.currentFileName}.`, "success", 6000);
+    return true;
   };
 
   tab.autosave = async () => {
