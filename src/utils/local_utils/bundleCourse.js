@@ -19,6 +19,7 @@ import { workingDirectory, currentFileDir, isTauri, mountFiles } from "./fs.js";
 import { inkName, inkBody } from "./inkSidecar.js";
 import { sidecarName, collectSidecarData } from "./sidecar.js";
 import { documentFrontmatter } from "../../markdown/frontmatterUtils.js";
+import { findIncludeBlocks } from "../../markdown/includeExpansion.js";
 
 /**
  * Images a document shows, by the spellings it may show them in.
@@ -95,6 +96,25 @@ export function mimeOf(name) {
   return MIME[String(name).split(".").pop()?.toLowerCase()] ?? "";
 }
 
+/**
+ * The documents a document pulls in, by the directive that pulls them.
+ *
+ * Read with the scanner the editor itself uses rather than a pattern of this
+ * module's own: an include written inside a code fence is an example and not
+ * a directive, and only that function knows the difference. `literalinclude`
+ * counts too -- a file shown as code is as much a part of the course as one
+ * shown as prose.
+ */
+export function includePathsIn(text) {
+  return findIncludeBlocks(String(text ?? ""))
+    .map((block) =>
+      String(block.path ?? "")
+        .trim()
+        .replace(/^\.\//, ""),
+    )
+    .filter((path) => path && !ELSEWHERE.test(path) && !path.startsWith("../"));
+}
+
 /** The bibliography a document cites, which frontmatter may give as a list. */
 export function bibliographyPathsIn(text) {
   const asked = documentFrontmatter(String(text ?? ""))?.bibliography;
@@ -160,13 +180,28 @@ export async function makeCourseBundle({ text, fileName, editorId, withCache = t
     const cache = await collectSidecarData(editorId);
     if (cache) entries.push({ path: sidecarName(name), data: JSON.stringify(cache, null, 2) });
   }
-  for (const path of [...bibliographyPathsIn(text), ...imagePathsIn(text)]) {
-    const file = await fileAt(path);
-    if (!file) {
-      missing.push(path);
-      continue;
+  // An included document is a part of the course, and has figures and a
+  // bibliography of its own -- so the gathering follows it, and follows what
+  // it includes in turn. Paths are resolved from the document's folder
+  // whatever file names them, which is how the editor resolves them too, so
+  // nothing is rebased on the way. Each file is taken once: a chapter
+  // included twice, or two chapters sharing a figure, is one entry and not a
+  // cycle.
+  const taken = new Set([name]);
+  const toRead = [String(text ?? "")];
+  while (toRead.length) {
+    const page = toRead.shift();
+    for (const path of [...bibliographyPathsIn(page), ...imagePathsIn(page), ...includePathsIn(page)]) {
+      if (taken.has(path)) continue;
+      taken.add(path);
+      const file = await fileAt(path);
+      if (!file) {
+        missing.push(path);
+        continue;
+      }
+      entries.push({ path, data: await file.arrayBuffer(), at: new Date(file.lastModified) });
+      if (/\.(md|markdown|txt|tex|py|json|yml|yaml|bib|csv)$/i.test(path)) toRead.push(await file.text());
     }
-    entries.push({ path, data: await file.arrayBuffer(), at: new Date(file.lastModified) });
   }
   return { blob: await makeZip(entries), entries: entries.map((e) => e.path), missing };
 }
