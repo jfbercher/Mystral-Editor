@@ -585,7 +585,23 @@ export async function selectWorkingFolder() {
   }
 }
 
+/**
+ * The folder of the last session, when there is no folder yet.
+ *
+ * "On startup" is the whole of it, and the guard says so. It is called
+ * whenever a tab is mounted, which is not only at startup: opening a
+ * document mounts one, and a folder chosen a moment earlier was being
+ * replaced by the one left over from last time. A parcel showed it plainly
+ * -- its files were mounted, the document opened from them, and then its
+ * figures and its bibliography were looked for in a folder the parcel had
+ * nothing to do with, which answered NotFoundError for every one of them.
+ *
+ * Whatever is already in hand wins: a folder restored from storage is the
+ * answer to "there is none", never to "there is one but it is not the one I
+ * remember".
+ */
 export async function loadWorkingFolderOnStartup() {
+  if (workingDirectory.value) return workingDirectory;
   if (isTauri()) {
     const storedPath = localStorage.getItem("workingDirHandle");
     if (storedPath) {

@@ -1000,10 +1000,18 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
     } catch (err) {
       const why = String(err?.message ?? err);
       const crossOrigin = /fetch|NetworkError|CORS|Failed/i.test(why);
+      if (!crossOrigin) throw new Error(`${address}: ${why}.`);
+      // The same refusal, and two different things to do about it. A page
+      // served from the site the parcel is on asks for nothing; one served
+      // from elsewhere needs that site to allow it. The application is
+      // always elsewhere -- its pages come from inside itself, under an
+      // address no server has ever heard of -- so no ordinary server will
+      // answer it, and saying "this site does not allow it" would send one
+      // looking for a setting that would not help.
       throw new Error(
-        crossOrigin
-          ? `${address} could not be read. A site has to allow other pages to read its files; this one does not, or the address is wrong.`
-          : `${address}: ${why}.`,
+        isTauri
+          ? `${address} could not be read from the application. A site will not answer a request from it, whatever the network: open the parcel from the browser, or download it and open the file.`
+          : `${address} could not be read. A site has to allow other pages to read its files; this one does not, unless the editor is served from that same site, or the address is wrong.`,
       );
     }
     const leaf = address.split("?")[0].split("#")[0].split("/").pop() || "parcel.zip";

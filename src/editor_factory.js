@@ -6,7 +6,7 @@ import { YCommentsParent } from "./components/Comment";
 import { effect } from "@preact/signals";
 import { h } from "preact";
 import { config, configReady, getNewFileTemplate } from "./config.js";
-import { modeForDocument, rememberDocumentMode } from "./utils/viewMode.js";
+import { modeForDocument, rememberDocumentMode, RESTORABLE_MODES } from "./utils/viewMode.js";
 
 /** A folder's name goes into the bar as HTML, and may hold anything. */
 const escapeHtml = (value) =>
@@ -672,6 +672,23 @@ export function mountEditor(mnt_options) {
             // whatever machine follows it, each keeping its own afterwards.
             // Only the first tab, and only once -- a reload should reopen
             // what is already there rather than fetch it again.
+            // The view a link asks for, which is the other half of handing a
+            // course out: "open this in the deck" is part of what one means
+            // by sending it. An explicit ask outranks what this document was
+            // last read in, and the spelling is forgiving -- `?mode=slides`
+            // is how a person writes it.
+            const modeParam = urlParams.get("mode") ?? urlParams.get("view");
+            if (modeParam) {
+              // The names a person writes, beside the names the editor uses:
+              // one asks for the dual pane and for the deck, not for "Both"
+              // and "Slides", and a link refused over a word is a link that
+              // looks broken.
+              const alias = { dual: "Both", deck: "Slides", slideshow: "Slides", toc: "Outline", src: "Source" };
+              const asked = String(modeParam).trim().toLowerCase();
+              const wanted = alias[asked] ?? RESTORABLE_MODES.find((m) => m.toLowerCase() === asked);
+              if (wanted) state.options.mode.value = wanted;
+              else console.warn(`[mode] the address asks for "${modeParam}", which is not a view: ${RESTORABLE_MODES.join(", ")}.`);
+            }
             const bundleParam = urlParams.get("bundle");
             if (bundleParam && !bundleOpened) {
               bundleOpened = true;

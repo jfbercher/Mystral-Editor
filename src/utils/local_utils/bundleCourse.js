@@ -236,6 +236,15 @@ export async function openCourseBundle(blob, name = "bundle") {
   // folder whose only child is `cours`, and no figure would ever resolve. The
   // single folder everything sits in is the parcel's root, whatever it is
   // called.
+  // What a desktop adds to an archive and nobody wants back: the Finder's
+  // resource forks, its folder listings, a Windows thumbnail cache. Dropped
+  // before anything else, because one of them would otherwise be enough to
+  // stop the folder below from being recognised as the parcel's root -- and
+  // then every figure would be looked for one level too high.
+  for (const path of [...raw.keys()]) {
+    if (/(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i.test(path) || path.startsWith("__MACOSX/")) raw.delete(path);
+  }
+  if (!raw.size) throw new Error("this archive holds nothing but its own housekeeping.");
   const paths = [...raw.keys()];
   const first = paths[0].includes("/") ? paths[0].slice(0, paths[0].indexOf("/") + 1) : "";
   const shared = first && paths.every((p) => p.startsWith(first)) ? first : "";

@@ -16,11 +16,28 @@ async function areHandlesEqual(handleA, handleB) {
     return handleA === handleB;
   }
 
-  // FileSystemHandle comparison for standard Web API
-  if (typeof handleA.isSameEntry === 'function') {
-    return await handleA.isSameEntry(handleB);
+  // FileSystemHandle comparison for standard Web API.
+  //
+  // `isSameEntry` belongs to a real handle and refuses anything else -- it
+  // throws rather than answering false. The editor has two kinds that are not
+  // real: the one wrapped around a file from an <input>, and the entries of a
+  // folder read as a snapshot, which is what a browser gives on a tablet and
+  // what an opened parcel is made of. Asking a real handle whether it is one
+  // of those threw a TypeError out of the tab manager, so opening a parcel
+  // while a file was open failed with a message about a parameter's type.
+  const real = (handle) => typeof handle.isSameEntry === 'function' && !handle.isFallback;
+  if (real(handleA) && real(handleB)) {
+    try {
+      return await handleA.isSameEntry(handleB);
+    } catch {
+      return false;
+    }
   }
 
+  // Two snapshots of the same name are the same document, which is the rule
+  // the wrapped handles already answer by; a snapshot and a real file are
+  // never the same thing.
+  if (handleA.isFallback && handleB.isFallback) return handleA === handleB || handleA.name === handleB.name;
   return handleA === handleB;
 }
 
