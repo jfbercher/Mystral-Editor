@@ -392,6 +392,12 @@ export const DEFAULT_CONFIG = {
     // is a hand resting rather than a hand writing. Measured on an iPad: a
     // fingertip is around 63, a palm 125 to 146, a pen tip 1. It matters most
     // in the annotation mode, where touches are allowed to draw at all.
+    // Lines to write between, on a slide made for writing on. Zero is no
+    // guide, which is the default: a blank slide is as often a diagram or a
+    // sketch, and ruling under a drawing is a hindrance rather than a help.
+    // A deck that sets it gets them on the slides the palette's + creates,
+    // and any slide says `% ruled: 12` or `% ruled: 0` for itself.
+    ruled: 0,
     ink: {
       color: "#e03131",
       width: 4,

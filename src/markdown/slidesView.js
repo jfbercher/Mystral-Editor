@@ -1740,7 +1740,15 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
   const addBlankSlide = () => {
     if (!addSlide) return;
     const write = () => {
-      const made = addSlide({ nextEl: slides()[slide + 1] ?? null });
+      const made = addSlide({
+        nextEl: slides()[slide + 1] ?? null,
+        ruled: getSettings()?.ruled,
+        // The marker this deck is cut by. A deck that says `marker: dash` is
+        // not cut at `+++` at all, so a slide inserted with one would have
+        // been folded into the slide above it, carrying its identifier and
+        // its guide in with it.
+        marker: getSettings()?.marker === "dash" ? "---" : "+++",
+      });
       if (made?.id) goToId = made.id;
     };
     const unnamed = slides().filter((el) => ink.hasInk(el) && !el.dataset.slideId);

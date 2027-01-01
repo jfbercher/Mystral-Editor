@@ -303,7 +303,8 @@ const MystEditor = () => {
       savedInk: () => recallInk(options.id.value) ?? reloadInk(options.id.value),
       // A blank slide written into the document, for a question that is not
       // on any slide and an answer that wants a clean surface.
-      addSlide: ({ nextEl }) => (editorView.value ? insertSlideAfter({ view: editorView.value, chunks: text.chunks, nextEl, marker: "+++" }) : null),
+      addSlide: ({ nextEl, ruled, marker }) =>
+        editorView.value ? insertSlideAfter({ view: editorView.value, chunks: text.chunks, nextEl, marker, ruled }) : null,
     });
   });
 

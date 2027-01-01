@@ -1553,6 +1553,34 @@ const SlideStyles = css`
     outline-offset: 2px;
   }
 
+  /* Lines to write between, on a slide that asked for them.
+
+     Drawn by the stylesheet rather than written into the document: nothing
+     enters the file but the "% ruled:" comment, which mystmd drops from
+     every output, so the page, the site and the PDF stay as they were. The
+     spacing is a share of the writing area rather than a measurement, so
+     twelve lines are twelve lines on a laptop and on a projector alike, and
+     the rule's own thickness rides the slide's scale like the text does.
+     Under everything: the guide is for the hand, not for the reader. */
+  & > html-chunk[data-slide-ruled]::before {
+    content: "";
+    position: absolute;
+    inset: var(--slide-pad-top, 48px) var(--slide-pad-right, 56px) var(--slide-pad-bottom, 48px) var(--slide-pad-left, 56px);
+    z-index: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(100% / var(--slide-rules, 20) - 1px),
+      var(--slide-rule-color, rgba(0, 0, 0, 0.16)) calc(100% / var(--slide-rules, 20) - 1px),
+      var(--slide-rule-color, rgba(0, 0, 0, 0.16)) calc(100% / var(--slide-rules, 20))
+    );
+    /* A browser drops background graphics when printing unless told; these
+       are the page's content here, not its decoration. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   /* What the rectangle holds, said around the strokes rather than on them:
      a halo leaves the ink the colour it was drawn in, and a hand that has
      just picked out three words needs to see which three, not a recolouring

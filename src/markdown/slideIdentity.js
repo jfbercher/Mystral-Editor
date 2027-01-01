@@ -42,10 +42,20 @@
  * records were made before this transaction and cannot be trusted about
  * lines, only about text.
  */
-export function insertSlideAfter({ view, chunks, nextEl, marker = "+++" }) {
+export function insertSlideAfter({ view, chunks, nextEl, marker = "+++", ruled }) {
   const doc = view.state.doc;
   const id = freshId();
-  const body = `${marker}\n\n% id: ${id}\n\n`;
+  // Lines to write between, when the deck has said it wants them. Written
+  // into the new slide rather than assumed by the view, so the slide carries
+  // its own guide: it keeps it when the deck's habit changes, and any slide
+  // can be given or relieved of one by hand afterwards.
+  //
+  // No default of its own, deliberately: how many lines a deck wants is a
+  // setting, resolved in one place, and a figure written here too would be a
+  // second answer to the same question -- the one that goes stale. Nothing
+  // asked is nothing drawn, which is what an absent argument already says.
+  const guide = Number(ruled) >= 1 ? `% ruled: ${Math.round(Number(ruled))}\n` : "";
+  const body = `${marker}\n\n% id: ${id}\n${guide}\n`;
   const next = recordFor(nextEl, chunks);
   let at = doc.length;
   if (next) {

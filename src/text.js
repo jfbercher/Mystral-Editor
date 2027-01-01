@@ -315,11 +315,29 @@ export const lineAtOffset = (starts, offset) => {
 };
 
 /** This class stores the document text and renders the Markdown in the Preview */
+/**
+ * A slide's inline style, which is its own plus what cannot be an attribute.
+ *
+ * A count of ruling lines has to reach the stylesheet as a number, to divide
+ * a height by -- `attr()` yields a string wherever it is supported at all.
+ * Folded in here rather than set on the element afterwards, because there
+ * are two paths to a chunk: the string that builds a new one and the update
+ * of one that exists. Setting it on only the second left a slide inserted
+ * mid-talk falling back to the stylesheet's own figure until the document
+ * was reloaded -- twelve lines where the deck had asked for twenty.
+ */
+function chunkStyle(chunk) {
+  const own = chunk.slideStyle ?? "";
+  const ruled = chunk.slideData?.ruled;
+  return ruled ? `${own}${own && !own.trim().endsWith(";") ? ";" : ""}--slide-rules:${ruled};` : own;
+}
+
 /** A slide's own settings, as attributes of the chunk that renders it. */
 function chunkAttrs(chunk) {
   const parts = [];
   if (chunk.hasFloat) parts.push(' data-float="1"');
-  if (chunk.slideStyle) parts.push(` style="${chunk.slideStyle.replace(/"/g, "&quot;")}"`);
+  const style = chunkStyle(chunk);
+  if (style) parts.push(` style="${style.replace(/"/g, "&quot;")}"`);
   for (const [key, value] of Object.entries(chunk.slideData ?? {})) {
     parts.push(` data-slide-${key.toLowerCase()}="${String(value).replace(/[<&"]/g, (c) => ({ "<": "&lt;", "&": "&amp;", '"': "&quot;" })[c])}"`);
   }
@@ -331,7 +349,7 @@ function applyChunkAttrs(el, chunk) {
   if (!el) return;
   if (chunk.hasFloat) el.setAttribute("data-float", "1");
   else el.removeAttribute("data-float");
-  const style = chunk.slideStyle ?? "";
+  const style = chunkStyle(chunk);
   if ((el.getAttribute("style") ?? "") !== style) {
     if (style) el.setAttribute("style", style);
     else el.removeAttribute("style");

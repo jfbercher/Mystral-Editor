@@ -554,6 +554,15 @@ export function resolveSlideSettings(frontmatter, defaults = {}) {
         smooth: pick(block.smooth, fm.inkSmooth, fm.inksmooth, fm["ink-smooth"], base.smooth) ?? 0.45,
       };
     })(),
+    // Lines to write between on a slide made for writing on. Zero is no
+    // guide, which is the default: a blank slide is as often a diagram or a
+    // sketch, and ruling under a drawing is a hindrance rather than a help.
+    // A deck that sets it gets them on the slides the palette's + creates,
+    // and any slide can say `% ruled:` for itself either way.
+    ruled: (() => {
+      const asked = Number(fm.ruled ?? fm.lines ?? defaults.ruled);
+      return Number.isFinite(asked) && asked >= 0 && asked <= 40 ? Math.round(asked) : 0;
+    })(),
     // The panel of numbers over a projection, for working out why a pen
     // behaves badly on a device that has no console.
     inkDebug: (() => {
@@ -858,5 +867,11 @@ export function slideFurnitureData(overrides) {
   if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) data.id = id;
   const hide = o.hidden ?? o.skip;
   if (hide !== undefined && !/^(false|no|0|off)$/i.test(String(hide).trim())) data.hidden = "1";
+  // Lines to write between, as a count rather than a spacing: a spacing in
+  // pixels would have to be worked out again at every size of screen, where
+  // "twelve lines down the writing area" means the same thing on a laptop
+  // and on a projector. Refused above forty, which is not a guide any more.
+  const ruled = Number(o.ruled ?? o.lines);
+  if (Number.isFinite(ruled) && ruled >= 1 && ruled <= 40) data.ruled = String(Math.round(ruled));
   return data;
 }
