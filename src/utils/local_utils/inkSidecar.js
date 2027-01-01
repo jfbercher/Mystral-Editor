@@ -72,8 +72,50 @@ const onFile = new Map();
  */
 const lastSent = new Map();
 
-export function rememberInk(editorId, data) {
+/**
+ * How long after the last stroke the ink is written down.
+ *
+ * Long enough that a sentence being written is one write rather than thirty,
+ * short enough that nothing is lost by closing the lid. A second and a half
+ * of not drawing is a hand that has stopped.
+ */
+const KEEP_AFTER_MS = 1500;
+const keepTimers = new Map();
+
+export function rememberInk(editorId, data, { keep = true } = {}) {
   if (data && typeof data === "object") kept.set(editorId ?? "", data);
+  if (!keep) return;
+  // Held in memory and nowhere else was the whole of a defect: the ink was
+  // written only when the document was saved, so a deck annotated and then
+  // closed -- by the double tap that leaves a projection, say -- lost what
+  // had just been drawn on it unless an autosave happened to fall in
+  // between. Drawing is itself the signal that there is something to keep.
+  const key = editorId ?? "";
+  clearTimeout(keepTimers.get(key));
+  keepTimers.set(
+    key,
+    setTimeout(() => {
+      keepTimers.delete(key);
+      keepInk(editorId).catch((e) => console.warn("[ink] could not be kept:", e));
+    }, KEEP_AFTER_MS),
+  );
+}
+
+/**
+ * Write what is kept, wherever it can be written without asking.
+ *
+ * The document this editor is on is already known here -- every save and
+ * every load leaves it -- so this needs no tab and no caller's help. Never a
+ * download: this runs on its own, and a browser asking to download a file
+ * nobody asked for is exactly what an autosave must not do.
+ */
+export async function keepInk(editorId) {
+  const where = onFile.get(editorId ?? "");
+  if (!where) return "lost";
+  const key = editorId ?? "";
+  clearTimeout(keepTimers.get(key));
+  keepTimers.delete(key);
+  return saveInk(where.filePath, where.fileName, editorId, { download: false });
 }
 
 export function recallInk(editorId) {
@@ -127,6 +169,19 @@ function offerDownload(fileName, body) {
  * where a browser asking to download a file nobody asked for would be a
  * surprise. Returns how the ink was kept, for the message the caller shows.
  */
+/**
+ * What would be written for this editor, without writing it.
+ *
+ * For the parcel next door, which needs the contents rather than a file, and
+ * for anything else that has to hand the ink to something other than a disk.
+ * Null when nothing has been drawn: an empty companion is worse than none.
+ */
+export function inkBody(editorId) {
+  const data = recallInk(editorId);
+  if (!data || !data.slides || !Object.keys(data.slides).length) return null;
+  return fileBody(data.slides, data.size);
+}
+
 export async function saveInk(filePath, fileName, editorId, { download = false } = {}) {
   onFile.set(editorId ?? "", { filePath, fileName });
   const data = recallInk(editorId);
@@ -208,7 +263,7 @@ export async function loadInk(filePath, fileName, editorId) {
   }
   if (!body || typeof body !== "object" || !body.slides) return null;
   const data = { slides: body.slides, size: { w: body.slide?.width, h: body.slide?.height } };
-  rememberInk(editorId, data);
+  rememberInk(editorId, data, { keep: false });
   return data;
 }
 

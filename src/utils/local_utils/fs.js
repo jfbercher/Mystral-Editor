@@ -186,6 +186,21 @@ export const isFallbackHandle = (h) => Boolean(h && h.isFallback);
  * honest behaviour: the File is a snapshot, and silently restoring stale content
  * in a later session would be worse than not restoring at all.
  */
+/**
+ * A folder that exists only in memory, for whoever has the files in hand.
+ *
+ * The same stand-in the folder picker builds from an <input webkitdirectory>
+ * -- which is how an iPad gives a folder at all -- offered to the one other
+ * caller that has a flat map of files and nothing to read them from: a
+ * course parcel, unpacked. Nothing downstream learns the difference.
+ *
+ * @param {Map<string, File>} files  paths relative to the root -> File
+ * @param {string} name              what this folder calls itself
+ */
+export function mountFiles(files, name = "bundle") {
+  return makeReadOnlyDirectoryHandle(files, name);
+}
+
 export function makeFallbackFileHandle(file) {
   return {
     kind: "file",

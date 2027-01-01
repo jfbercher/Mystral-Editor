@@ -587,7 +587,11 @@ function inCellEditor() {
  * Turn `preview` into a strip of slides, and keep it measured.
  * @returns {() => void} a cleanup that undoes everything it set.
  */
-export function attachSlideView(preview, getSettings = () => null, { identify = null, onInk = null, savedInk = null, addSlide = null } = {}) {
+export function attachSlideView(
+  preview,
+  getSettings = () => null,
+  { identify = null, onInk = null, savedInk = null, addSlide = null, keepInk = null } = {},
+) {
   if (!preview) return () => {};
 
   /**
@@ -1258,6 +1262,11 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     // and back in does not cost what was written.
     useTool("none");
     nameAnnotatedSlides();
+    // And written down, here rather than on a timer: a talk is left by a
+    // double tap in a corner, and what was drawn a second earlier has to
+    // survive that. Named first, so the slides it is filed under are the
+    // ones the document now carries.
+    keepInk?.();
     stopPenButton();
     stopProbe();
     presenting = false;
@@ -1997,6 +2006,11 @@ export function attachSlideView(preview, getSettings = () => null, { identify = 
     currentInk = ink.snapshot("id");
     inkLaid = true;
     publishInk();
+    // The ink is filed under the slides' names, and the names have only just
+    // been written: this is the first moment the file can be right. Leaving
+    // a talk wrote it a beat ago, when a slide drawn on for the first time
+    // still had no name and was therefore left out.
+    keepInk?.();
     const errand = afterNames;
     afterNames = null;
     errand?.();

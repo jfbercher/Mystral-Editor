@@ -133,21 +133,18 @@ async function loadSidecarFromWorkdir(fileName) {
  * @param {string} filePath   Tauri: absolute path; Web: ignored (uses currentFileName)
  * @param {string} fileName   Current document filename (e.g. "document.md")
  */
-export async function saveSidecarToFile(filePath, fileName, editorId = "", { download = false } = {}) {
-  if (countCells(editorId) === 0) {
-    console.log("[sidecar] no code cell in this document — skipping");
-    return "none";
-  }
+/**
+ * What a cache file would hold, without writing one.
+ *
+ * Lifted out of the save below so that the course parcel can carry the same
+ * contents without a file having to exist first. Null when the document has
+ * no code cell, which is the same silence the save keeps.
+ */
+export async function collectSidecarData(editorId = "") {
+  if (countCells(editorId) === 0) return null;
   const cells = collectCellOutputs(editorId);
   const space = await whenEditorPythonSpace(editorId);
-
-  const data = {
-    version: SIDECAR_VERSION,
-    saved_at: new Date().toISOString(),
-    cells,
-    namespace: null,
-  };
-
+  const data = { version: SIDECAR_VERSION, saved_at: new Date().toISOString(), cells, namespace: null };
   if (runtime().isReady()) {
     try {
       data.namespace = await runtime(space).snapshot(space);
@@ -155,9 +152,18 @@ export async function saveSidecarToFile(filePath, fileName, editorId = "", { dow
       console.warn("[sidecar] namespace snapshot failed:", e);
     }
   }
-
   data.python_space = space;
   data.python_engine = runtime(space).name;
+  return data;
+}
+
+export async function saveSidecarToFile(filePath, fileName, editorId = "", { download = false } = {}) {
+  const data = await collectSidecarData(editorId);
+  if (!data) {
+    console.log("[sidecar] no code cell in this document — skipping");
+    return "none";
+  }
+  const cells = data.cells;
   const n = Object.keys(cells).length;
   const nsCount = data.namespace ? Object.keys(data.namespace).length : 0;
 

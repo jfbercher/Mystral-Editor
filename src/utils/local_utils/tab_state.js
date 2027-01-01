@@ -32,6 +32,7 @@ import { loadSidecar, applySidecarOutputs, scheduleNamespaceRestore, saveSidecar
 // Annotations drawn on the deck. Beside the cell-output sidecar and never
 // inside it: that one is a cache and may be deleted, a year of ink may not.
 import { saveInk, loadInk, inkName } from "./inkSidecar.js";
+import { makeCourseBundle, openCourseBundle, bundleName } from "./bundleCourse.js";
 import { convertNotebookToMyst, convertMystToNotebook } from "../ipynb2mystLib.js";
 import { foldFrontmatter, shouldFoldFrontmatter } from "../../extensions/frontmatterFold.js";
 import { syncDocumentMode } from "../viewMode.js";
@@ -883,6 +884,98 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
    * Annotations that have not changed since they last left are not sent
    * again: a second copy of the same ink is a prompt to answer for nothing.
    */
+  /**
+   * The whole course as one parcel.
+   *
+   * Everything the document needs to be read somewhere else -- its
+   * annotations, its cache, its bibliography, its figures -- in a single zip,
+   * because a machine that cannot write a folder cannot receive them one by
+   * one. What the folder does not hold is named in the message rather than
+   * quietly left out: a figure that did not travel is worth knowing about
+   * before the lecture, not during it.
+   */
+  tab.exportBundle = async () => {
+    const text = window.myst_editor[editorId]?.text ?? "";
+    const { blob, entries, missing } = await makeCourseBundle({ text, fileName: tab.currentFileName, editorId });
+    const name = bundleName(tab.currentFileName);
+    if (isTauri) {
+      while (!tauriDialog) await new Promise((r) => setTimeout(r, 50));
+      const filePath = await tauriDialog.save({ defaultPath: name, filters: [{ name: "Course parcel", extensions: ["zip"] }] });
+      if (!filePath) return false;
+      await tauriFs.writeFile(filePath, new Uint8Array(await blob.arrayBuffer()));
+    } else {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+    const said = `${name}: ${entries.length} file${entries.length === 1 ? "" : "s"}`;
+    showToast(
+      missing.length ? `${said}. Not found, so not carried: ${missing.join(", ")}.` : `${said}.`,
+      missing.length ? "warning" : "success",
+      7000,
+    );
+    return true;
+  };
+
+  /**
+   * A parcel opened as the folder it was packed from.
+   *
+   * Nothing is extracted: the files become a folder that exists only in
+   * memory, the same stand-in this editor already works in on a tablet, so
+   * the figures resolve and the companions are found by their names. Returns
+   * the document's handle for the caller to open; the caller has the tabs.
+   */
+  tab.mountBundle = async (file) => {
+    const { folder, handle, document: inside, files } = await openCourseBundle(file, file.name);
+    workingDirectory.value = folder;
+    showToast(`Opened ${file.name}: ${files.size} file${files.size === 1 ? "" : "s"}, reading ${inside}.`, "success", 6000);
+    return handle;
+  };
+
+  /**
+   * A parcel unpacked into a real folder, which is what a desktop wants.
+   *
+   * Mounting it in memory would work here too, but it would be a courtesy
+   * rather than an answer: on a machine that can write, a course should end
+   * up as files one can edit, commit and back up. The collision is the only
+   * real question, and it is put to the person rather than decided here --
+   * overwriting a folder of last year's notes is not something to discover
+   * afterwards.
+   */
+  tab.unpackBundle = async (file) => {
+    while (!tauriDialog || !tauriFs) await new Promise((r) => setTimeout(r, 50));
+    const { files, document: inside } = await openCourseBundle(file, file.name);
+    const chosen = await tauriDialog.open({ directory: true, multiple: false, title: "Unpack the parcel into…" });
+    if (!chosen) return null;
+    const root = String(chosen).replace(/[/\\]$/, "");
+    const clash = [];
+    for (const path of files.keys()) if (await tauriFs.exists(`${root}/${path}`)) clash.push(path);
+    let into = root;
+    if (clash.length) {
+      const overwrite = await tauriDialog.ask(
+        `${clash.length} file${clash.length === 1 ? "" : "s"} of this parcel already exist here, ${clash.slice(0, 3).join(", ")}${clash.length > 3 ? "…" : ""}.\n\nOverwrite them? Answering no unpacks into a folder of its own.`,
+        { title: "Already there", kind: "warning" },
+      );
+      if (!overwrite) {
+        const stem = `${root}/${String(file.name).replace(/\.myst\.zip$|\.zip$/i, "") || "parcel"}`;
+        into = stem;
+        // A folder of its own, and a second one if that is taken too: the
+        // point of answering no was to lose nothing.
+        for (let n = 2; await tauriFs.exists(into); n++) into = `${stem}-${n}`;
+      }
+    }
+    for (const [path, entry] of files) {
+      const full = `${into}/${path}`;
+      const folder = full.slice(0, full.lastIndexOf("/"));
+      await tauriFs.mkdir(folder, { recursive: true }).catch(() => {});
+      await tauriFs.writeFile(full, new Uint8Array(await entry.arrayBuffer()));
+    }
+    showToast(`Unpacked ${files.size} file${files.size === 1 ? "" : "s"} into ${into}.`, "success", 7000);
+    return `${into}/${inside}`;
+  };
+
   tab.saveWithCompanions = async () => {
     const saved = await tab.smartSave();
     if (saved === false) return false;

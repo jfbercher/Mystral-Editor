@@ -78,6 +78,33 @@ import "./markdown/jupyterRuntime.js";
 import "./markdown/widgetManager.js";
 
 
+/**
+ * A parcel chosen by hand, as a File.
+ *
+ * An `<input type="file">` rather than the File System Access picker, which
+ * Safari does not have at all -- on a tablet this is the only way to reach
+ * the Files app, and it is enough, since a parcel is read and never written.
+ */
+function pickBundleFile() {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".zip,application/zip";
+    input.style.display = "none";
+    document.body.appendChild(input);
+    let settled = false;
+    const settle = (value) => {
+      if (settled) return;
+      settled = true;
+      input.remove();
+      resolve(value);
+    };
+    input.addEventListener("change", () => settle(input.files?.[0] ?? null), { once: true });
+    input.addEventListener("cancel", () => settle(null), { once: true });
+    input.click();
+  });
+}
+
 export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandleInTab) {
   // Named rather than picked by index out of defaultButtons: the previous
   // [1,2,3,4,6] silently selected something else whenever that list changed.
@@ -114,7 +141,34 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
           if (err.name !== "AbortError") console.error("Open file error:", err);
         }
       },
-      options: () => tab.getRecentFileOptions(config.recentFilesMax, openFileHandleInTab),
+      // The recent files, and under them the other way into a document: a
+      // parcel. It belongs here rather than beside the saves -- what one is
+      // doing is opening something, and the fact that it arrives zipped is a
+      // detail of how it travelled.
+      options: async () => [
+        ...(await tab.getRecentFileOptions(config.recentFilesMax, openFileHandleInTab)),
+        {
+          id: "open-bundle",
+          text: "📦 Open a parcel…",
+          action: async () => {
+            const picked = await pickBundleFile();
+            if (!picked) return;
+            try {
+              // A desktop unpacks it into a folder one can edit and commit; a
+              // browser mounts it as the read-only folder it already knows how
+              // to work in, since it has nowhere to unpack it to.
+              const opened = isTauri ? await tab.unpackBundle(picked) : await tab.mountBundle(picked);
+              if (opened) await openFileHandleInTab(opened);
+            } catch (err) {
+              // A file picked by hand may be anything at all -- last week's
+              // photos, an archive of something else -- and saying so plainly
+              // is the whole of the answer.
+              console.warn("[parcel] could not be opened:", err);
+              showToast(`${picked.name}: ${err?.message ?? "this file could not be opened."}`, "error", 7000);
+            }
+          },
+        },
+      ],
     },
     {
       text: h("span", { style: "font-size:1.5em" }, "📄"),
@@ -204,6 +258,13 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
           text: "💾📎 Save with companions",
           action: async () => { await tab.saveWithCompanions(); },
         } : null),
+        // The course as one parcel: a zip, so that a machine without this
+        // editor -- the Files app, the Finder -- can still open it.
+        {
+          id: "export-bundle",
+          text: "📦 Export doc parcel",
+          action: async () => { await tab.exportBundle(); },
+        },
       ].filter(Boolean),
     },
     // Export menu — Tauri only: it shells out to `myst`, which the web build

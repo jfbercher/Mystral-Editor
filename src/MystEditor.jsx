@@ -22,7 +22,7 @@ import { setupPreviewPopups, invalidatePreviewMapCache } from "./utils/previewPo
 import { attachSlideView } from "./markdown/slidesView";
 import { assignSlideIds, insertSlideAfter } from "./markdown/slideIdentity";
 import { slideHeadInsert } from "./markdown/slideCut";
-import { rememberInk, recallInk, reloadInk } from "./utils/local_utils/inkSidecar";
+import { rememberInk, recallInk, reloadInk, keepInk } from "./utils/local_utils/inkSidecar";
 
 
 
@@ -301,6 +301,10 @@ const MystEditor = () => {
       // What is already known, or a fresh look: on the web the folder the
       // companion lives in may have been granted since the document opened.
       savedInk: () => recallInk(options.id.value) ?? reloadInk(options.id.value),
+      // Leaving a talk is the moment to be sure: the ink is written down by
+      // itself a second after the last stroke, but a projection one walks
+      // out of should not depend on a timer having fired.
+      keepInk: () => keepInk(options.id.value),
       // A blank slide written into the document, for a question that is not
       // on any slide and an answer that wants a clean surface.
       addSlide: ({ nextEl, ruled, marker }) =>
