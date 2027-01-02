@@ -1,6 +1,6 @@
 ---
 title: Tutorial
-subtitle: Writing a document with Mystral Editor
+subtitle: Writing a document with Mystral Studio
 authors:
   - jfbercher
   - with a draft by Claude code
@@ -17,7 +17,7 @@ MyST itself is documented at [mystmd.org/guide](https://mystmd.org/guide/). Ever
 
 ## 1. The editor in three minutes
 
-Install the application from the [Releases page](https://github.com/jfbercher/Mystral-Editor/releases) and open it; the [getting started](getting-started.md) page covers the warning macOS and Windows show for an unsigned application. Then **File -> New**, and save the file somewhere of its own -- a folder per document, since the pictures you paste, the bibliography, the exports and the project file will all want to live beside it.
+Install the application from the [Releases page](https://github.com/jfbercher/Mystral-Studio/releases) and open it; the [getting started](getting-started.md) page covers the warning macOS and Windows show for an unsigned application. Then **File -> New**, and save the file somewhere of its own -- a folder per document, since the pictures you paste, the bibliography, the exports and the project file will all want to live beside it.
 
 The same document can be looked at in six ways, chosen from the group of buttons at the top left: the source alone, the rendering alone, the two side by side (`Mod-Shift-d`), the rendering drawn *on* the editor's lines (`Mod-Shift-l`), the document cut into slides (`Mod-Shift-m`), and the published site when one is being served. `Mod` is Cmd on macOS and Ctrl elsewhere.
 

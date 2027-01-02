@@ -76,7 +76,7 @@ const quiz = {
 };
 
 const plugin = {
-  name: "Mystral Editor — quizzes",
+  name: "Mystral Studio — quizzes",
   directives: [quiz],
 };
 

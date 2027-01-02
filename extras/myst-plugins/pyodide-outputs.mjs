@@ -218,4 +218,4 @@ const fillOutputs = {
   },
 };
 
-export default { name: "Mystral Editor — Pyodide outputs", transforms: [fillOutputs] };
+export default { name: "Mystral Studio — Pyodide outputs", transforms: [fillOutputs] };

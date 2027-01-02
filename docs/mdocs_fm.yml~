@@ -1,11 +1,11 @@
 title: A title
-subtitle: Mystral Editor
+subtitle: Mystral Studio
 authors:
   - jfbercher
   - with a draft by Claude code
 date: 2026-09-30
 license: GPL-3.0-or-later
-github: https://github.com/jfbercher/Mystral-Editor
+github: https://github.com/jfbercher/Mystral-Studio
 settings:
     myst_to_tex:
         code_style: listings

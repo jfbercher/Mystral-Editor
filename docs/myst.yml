@@ -19,7 +19,7 @@ project:
     #- file: small_demo.md
     - file: tutorial.md
     - file: syntax-overview.md
-    - title: Mystral Editor - General documentation
+    - title: Mystral Studio - General documentation
       children:
         #- file: presentation.md
         - file: overview.md
@@ -33,7 +33,7 @@ project:
         - file: getting-started.md
         - file: contributing.md
         - file: differences-vs-myst-editor-(summary).md
-    - title: Mystral Editor - Precisions and further notes
+    - title: Mystral Studio - Precisions and further notes
       children:
         - file: additions.md
         - file: modifications.md
@@ -48,7 +48,7 @@ project:
         - file: slides.md
         - file: project-frontmatter-extends.md
         - file: customisation-reference.md  
-        - file: mystral-editor-css-variables.md
+        - file: mystral-studio-css-variables.md
         - file: windows_app_installation_guide.md
         - file: macos_app_installation_guide.md  
         - file: keyboard_shortcuts_en.md 
@@ -62,11 +62,11 @@ project:
 
 site:
   template: book-theme
-  title: "Mystral Editor Doc & Notes"
-  logo_text: "Mystral Editor Doc & Notes"
+  title: "Mystral Studio Doc & Notes"
+  logo_text: "Mystral Studio Doc & Notes"
   parts:
-    footer: "Mystral Editor Doc & Notes (footer)"
-    primary_sidebar_footer: "Mystral Editor Doc & Notes (footer)"
+    footer: "Mystral Studio Doc & Notes (footer)"
+    primary_sidebar_footer: "Mystral Studio Doc & Notes (footer)"
 
 exclude:
   - "*/"

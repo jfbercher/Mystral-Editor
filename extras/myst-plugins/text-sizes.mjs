@@ -73,7 +73,7 @@ const directives = NAMES.map((name) => ({
 }));
 
 const plugin = {
-  name: "Mystral Editor — LaTeX text sizes",
+  name: "Mystral Studio — LaTeX text sizes",
   roles,
   directives,
 };

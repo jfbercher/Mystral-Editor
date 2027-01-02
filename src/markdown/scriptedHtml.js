@@ -58,7 +58,7 @@ const frames = new Set();
 let listening = false;
 
 /** The section of the documentation that explains all this. */
-const DOC_URL = "https://mystral-editor.readthedocs.io/en/latest/executable-content/#outputs-that-bring-their-own-javascript";
+const DOC_URL = "https://mystral-studio.readthedocs.io/en/latest/executable-content/#outputs-that-bring-their-own-javascript";
 
 /** Which library a refused address belongs to, as far as we can tell. */
 const LIBRARY_BY_PATH = [

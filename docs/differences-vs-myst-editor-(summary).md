@@ -2,7 +2,7 @@
 title: Differences vs Myst-Editor (Summary)
 ---
 
-| Feature | Myst-Editor (upstream) | Mystral Editor  |
+| Feature | Myst-Editor (upstream) | Mystral Studio  |
 | --- | --- | --- |
 | Deployment | Embeddable Preact component for web apps | Desktop app (Tauri) + web server mode |
 | File management | None (text passed via JS API) | Open, Save, Save As, Autosave, Backup, Recent files |

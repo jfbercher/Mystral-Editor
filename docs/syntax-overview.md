@@ -1,6 +1,6 @@
 ---
 title: Syntax overview -- MyST as Mystral writes it
-subtitle: Mystral Editor
+subtitle: Mystral Studio
 authors:
   - jfbercher
   - with a draft by Claude code

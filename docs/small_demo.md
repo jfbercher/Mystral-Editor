@@ -5,7 +5,7 @@ authors:
   - author names, one per line
 date: 2026-09-19
 license: GPL-3.0-or-later
-github: https://github.com/jfbercher/Mystral-Editor
+github: https://github.com/jfbercher/Mystral-Studio
 bibliography: fourier_signal.bib
 citation-style: author-year # or numeric
 citation-template: "{authors} ({year}). *{title}*. {container}{volume}{pages}.{doilink}"

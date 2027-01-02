@@ -150,8 +150,8 @@ if (!declaration || declaration.init.type !== "ObjectExpression") {
 
 const schema = {
   $schema: "http://json-schema.org/draft-07/schema#",
-  $id: "https://mystral-editor.local/schemas/config.schema.json",
-  title: "Mystral Editor configuration (config.json)",
+  $id: "https://mystral-studio.local/schemas/config.schema.json",
+  title: "Mystral Studio configuration (config.json)",
   type: "object",
   properties: {
     // Written by anyone who wants their own editor to find the schema; the

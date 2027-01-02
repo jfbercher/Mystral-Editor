@@ -75,7 +75,7 @@ const IMAGE_WIDTH = /\\includegraphics\[width=[0-9.]+\\linewidth\]/g;
  * behaves as it did before -- which is the old defect, not a new one.
  */
 export const FLOAT_PREAMBLE = [
-  "% >>> Mystral Editor: floated figures and tables",
+  "% >>> Mystral Studio: floated figures and tables",
   "\\IfFileExists{wrapstuff.sty}{%",
   "  \\usepackage{wrapstuff}",
   // `##1`, not `#1`: these definitions are arguments of `\IfFileExists`, and

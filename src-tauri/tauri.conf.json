@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Mystral Editor",
+  "productName": "Mystral Studio",
   "version": "1.4.0",
   "identifier": "MystralEditor",
   "build": {
@@ -13,14 +13,14 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVENjRGREEyRjAyNjlCNDYKUldSR215YndvdjFrWFdYL3R4QnFxNmkrNnNNSWgxVjN0TGVNSktRVnJLNXdWMXREMjl4QW9xMEYK",
       "endpoints": [
-        "https://github.com/jfbercher/Mystral-Editor/releases/latest/download/latest.json"
+        "https://github.com/jfbercher/Mystral-Studio/releases/latest/download/latest.json"
       ]
     }
   },
   "app": {
     "windows": [
       {
-        "title": "Mystral Editor",
+        "title": "Mystral Studio",
         "width": 1200,
         "height": 800,
         "preventOverflow": true,

@@ -12,7 +12,7 @@ project:
     - format: pdf
       template: arxiv_nips
       articles:
-        - Mystral Editor - Presentation.md
+        - Mystral Studio - Presentation.md
         - additions.md
         - modifications.md
         - myst-editor-css-variables.md
@@ -30,13 +30,13 @@ project:
 
     - file: index.md
 
-    - title: Mystral Editor 
+    - title: Mystral Studio 
       children:
-        - file: Mystral Editor - Presentation.md
+        - file: Mystral Studio - Presentation.md
         - file: additions.md
         - file: modifications.md
 
-    - title: Mystral Editor - Further notes
+    - title: Mystral Studio - Further notes
       children:
         - file: myst-editor-css-variables.md
         - file: windows_app_installation_guide.md
@@ -53,11 +53,11 @@ site:
   #   logo: site_logo.png
   #base_url: ~bercherj/4201A/ # FAIRE export BASE_URL="/~bercherj/4201A"
   #template: article-theme
-  title: "Mystral Editor Doc & Notes"
-  logo_text: "Mystral Editor Doc & Notes"
+  title: "Mystral Studio Doc & Notes"
+  logo_text: "Mystral Studio Doc & Notes"
   parts:
-    footer: "Mystral Editor Doc & Notes (footer)"
-    primary_sidebar_footer: "Mystral Editor Doc & Notes (footer)"
+    footer: "Mystral Studio Doc & Notes (footer)"
+    primary_sidebar_footer: "Mystral Studio Doc & Notes (footer)"
 
 # Configuration d'exclusion
 exclude:

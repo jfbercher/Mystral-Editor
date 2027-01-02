@@ -2,7 +2,7 @@
 title: Scientific Authoring
 ---
 
-This is a major contribution of Mystral Editor over upstream.
+This is a major contribution of Mystral Studio over upstream.
 
 ### Equations and *Mathematics*
 
@@ -90,7 +90,7 @@ Inserting a footnote.
 :::
 
 
-The inline marker renders as a superscript link. At the end of the document, Mystral Editor collects all definitions and generates a numbered *Footnotes* section with backlinks to each inline reference.
+The inline marker renders as a superscript link. At the end of the document, Mystral Studio collects all definitions and generates a numbered *Footnotes* section with backlinks to each inline reference.
 
 ### Enhanced Admonitions
 

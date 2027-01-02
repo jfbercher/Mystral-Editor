@@ -3,7 +3,7 @@ title: Additions
 extends: mdocs_fm.yml
 ---
 
-This document lists every file that exists in ``Mystral Editor'' but not in the upstream `antmicro/myst-editor` repository, based on `git diff --name-status upstream/main...HEAD` (merge-base comparison, so it reflects only what this fork introduced, ignoring unrelated upstream-only changes since the fork point).
+This document lists every file that exists in ``Mystral Studio'' but not in the upstream `antmicro/myst-editor` repository, based on `git diff --name-status upstream/main...HEAD` (merge-base comparison, so it reflects only what this fork introduced, ignoring unrelated upstream-only changes since the fork point).
 
 State: commit `513aa23`, 2026-11-29. Regenerate the inventory with `git diff --name-status upstream/main...HEAD` and compare it against the lists below.
 
@@ -14,11 +14,11 @@ State: commit `513aa23`, 2026-11-29. Regenerate the inventory with `git diff --n
 - `Makefile` — Defines a `release` target that bumps the version string in `src-tauri/Cargo.toml` and `tauri.conf.json`, commits, tags, and pushes a new release version.
 - `src-tauri/.gitignore` — Git ignore rules for the Tauri Rust backend, excluding the `target/` build directory and generated `gen/schemas`.
 - `src-tauri/Cargo.lock` — Rust dependency lockfile pinning exact versions for the Tauri backend build (`app_lib` crate and its Tauri plugins).
-- `src-tauri/Cargo.toml` — Rust package manifest for the Tauri desktop app "Mystral Editor", declaring the `app_lib` crate and dependencies (Tauri core plus plugins for logging, filesystem, dialogs, shell, opener, single-instance, updater, and process control).
+- `src-tauri/Cargo.toml` — Rust package manifest for the Tauri desktop app "Mystral Studio", declaring the `app_lib` crate and dependencies (Tauri core plus plugins for logging, filesystem, dialogs, shell, opener, single-instance, updater, and process control).
 - `src-tauri/Info.plist` — macOS bundle property list registering the app as the default editor/handler for `.myst`, `.md`, `.markdown`, and `.txt` files.
 - `src-tauri/build.rs` — Cargo build script that invokes `tauri_build::build()` to run Tauri's standard build-time codegen.
 - `src-tauri/capabilities/default.json` — Tauri v2 permissions/capabilities manifest granting the main window access to window control, updater, process restart, dialogs, shell/opener, webview zoom, and filesystem read/write/exists under the user's home directory.
-- `src-tauri/tauri.conf.json` — Main Tauri configuration: app metadata ("Mystral Editor" v0.9.0), dev/build commands, window size, auto-updater endpoint/pubkey pointing at the `jfbercher/Mystral-Editor` GitHub releases, bundle icons, and file associations for markdown/myst files.
+- `src-tauri/tauri.conf.json` — Main Tauri configuration: app metadata ("Mystral Studio" v0.9.0), dev/build commands, window size, auto-updater endpoint/pubkey pointing at the `jfbercher/Mystral-Studio` GitHub releases, bundle icons, and file associations for markdown/myst files.
 - `src-tauri/src/lib.rs` — Core Rust entry point for the Tauri app: sets up the single-instance plugin, tracks a "pending file" (opened via CLI arg or macOS "Open With"/file-association events) exposed to the frontend via the `get_pending_file` command, and registers the app's plugins (updater, dialog, fs, process, shell, opener, logging).
 - `src-tauri/src/google_auth.rs` — Native Google OAuth 2.0 sign-in for the desktop build, exposed as the `google_login` command. Google refuses OAuth from embedded webviews, so inside WKWebView the Google Identity Services button answers 403, One Tap reports `browser_not_supported` and the popup is blocked, whatever the origin or CSP. This module implements the flow Google supports for an installed application: it opens the *system* browser, listens on `http://127.0.0.1:<ephemeral port>` for the redirect, verifies the `state`, and exchanges the authorization code with PKCE, returning the `id_token`. Objective: let the quiz/authentication features work in the packaged app, where the browser-based flow cannot.
 - `src-tauri/src/main.rs` — Tauri binary entry point; suppresses the Windows console window in release builds and calls into `app_lib::run()`.
@@ -217,7 +217,7 @@ Upstream's Sphinx documentation was moved aside to `MystEdDocs/` and left as it 
 Presentation and general documentation:
 
 - `docs/presentation.md` — The editor presented in one piece, exported to PDF and DOCX by the project itself, so that the page doubles as a demonstration of the exports.
-- `docs/overview.md` — What Mystral Editor is and where it comes from.
+- `docs/overview.md` — What Mystral Studio is and where it comes from.
 - `docs/local-file-management.md` — The file menu: opening, recent files, saving, autosave, backups, the working folder, and the detection of a file changed on disk behind the editor's back.
 - `docs/scientific-authoring.md` — Equations, numbering, cross-references, bibliography, footnotes: the fork's main contribution over upstream.
 - `docs/python-executable-code-cells-(pyodide).md` — Code cells, the Pyodide runtime, the variable inspector, and what is kept in the sidecar between sessions.
@@ -240,7 +240,7 @@ Precisions and further notes:
 - `docs/project-frontmatter-extends.md` — What belongs to the project rather than to a file, and how `extends` chains the frontmatter.
 - `docs/git.md` — The git panel: what it shows, what it commits, what it pushes, and the deliberate limits — nothing is fetched, pulled or committed without being asked.
 - `docs/slides.md` — A document cut into slides: the markers, the deck settings, the presentation, and the exports.
-- `docs/mystral-editor-css-variables.md` — The `--tok-*` and UI custom properties, as a reference table.
+- `docs/mystral-studio-css-variables.md` — The `--tok-*` and UI custom properties, as a reference table.
 - `docs/keyboard_shortcuts_en.md` — Every shortcut, code cells included, as MyST tables — and, like the rest, a demonstration of the features it is written with.
 
 Supporting files:

@@ -4,7 +4,7 @@ extends: mdocs_fm.yml
 ---
 
 Writing MyST means remembering directive names, their options, the labels one gave a figure three pages earlier and the exact key of a bibliography entry...
-Mystral Editor keeps all of that at hand: as soon as a construct is recognisable from what has been typed, a popup proposes what can legitimately come next, read from the document itself rather than from a fixed list.
+Mystral Studio keeps all of that at hand: as soon as a construct is recognisable from what has been typed, a popup proposes what can legitimately come next, read from the document itself rather than from a fixed list.
 
 The popup opens on its own while typing. `Ctrl-Space` forces it, `↑` and `↓` move through it, `Enter` accepts and `Escape` closes it. Inside the editor of a code cell the same popup is accepted with `Tab` instead, since `Enter` is
 needed to write Python.

@@ -194,5 +194,5 @@ const cardsAndGrids = {
   },
 };
 
-const plugin = { name: "Mystral Editor — cards and grids", transforms: [cardsAndGrids] };
+const plugin = { name: "Mystral Studio — cards and grids", transforms: [cardsAndGrids] };
 export default plugin;

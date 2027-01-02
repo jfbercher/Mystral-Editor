@@ -140,7 +140,7 @@ fn serve_until_redirect(listener: TcpListener, expected_state: &str) -> Result<S
         let body = match &result {
             Ok(_) => html_page(
                 "Signed in",
-                "Authentication complete — you can close this tab and go back to Mystral Editor.",
+                "Authentication complete — you can close this tab and go back to Mystral Studio.",
             ),
             Err(message) => html_page("Sign-in failed", message),
         };

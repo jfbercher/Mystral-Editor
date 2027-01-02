@@ -2,7 +2,7 @@
 title: Getting Started
 ---
 
-Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Editor/releases). Download the package for your platform.
+Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Studio/releases). Download the package for your platform.
 
 Each release carries the following packages, where `x.x.x` is the version number of the release:
 
@@ -11,11 +11,11 @@ Each release carries the following packages, where `x.x.x` is the version number
 
 | System | Processor | Package |
 | --- | --- | --- |
-| macOS | Apple Silicon | `Mystral Editor_x.x.x_aarch64.dmg` |
-| macOS | Intel | `Mystral Editor_x.x.x_x64.dmg` |
-| Windows | x86-64 | `Mystral Editor_x.x.x_x64-setup.exe` (installer) or `Mystral Editor_x.x.x_x64_en-US.msi` |
-| Linux | x86-64 | `Mystral Editor_x.x.x_amd64.deb`, `Mystral Editor-x.x.x-1.x86_64.rpm` or `Mystral Editor_x.x.x_amd64.AppImage` |
-| Linux | ARM64 | `Mystral Editor_x.x.x_arm64.deb`, `Mystral Editor-x.x.x-1.aarch64.rpm` or `Mystral Editor_x.x.x_aarch64.AppImage` |
+| macOS | Apple Silicon | `Mystral Studio_x.x.x_aarch64.dmg` |
+| macOS | Intel | `Mystral Studio_x.x.x_x64.dmg` |
+| Windows | x86-64 | `Mystral Studio_x.x.x_x64-setup.exe` (installer) or `Mystral Studio_x.x.x_x64_en-US.msi` |
+| Linux | x86-64 | `Mystral Studio_x.x.x_amd64.deb`, `Mystral Studio-x.x.x-1.x86_64.rpm` or `Mystral Studio_x.x.x_amd64.AppImage` |
+| Linux | ARM64 | `Mystral Studio_x.x.x_arm64.deb`, `Mystral Studio-x.x.x-1.aarch64.rpm` or `Mystral Studio_x.x.x_aarch64.AppImage` |
 :::
 
 For the website, the files must be compiled manually using the `npm run build` command, then the files generated in `/dist` directory copied to the target website.
@@ -24,7 +24,7 @@ The remaining files of a release are not meant to be downloaded by hand: the `.a
 
 ### macOS
 
-After downloading the `.dmg`, drag **Mystral Editor** into your Applications folder. Because the app is not notarized, macOS Gatekeeper will warn that it is from an "unidentified developer."
+After downloading the `.dmg`, drag **Mystral Studio** into your Applications folder. Because the app is not notarized, macOS Gatekeeper will warn that it is from an "unidentified developer."
 
 To open it the first time, right-click (or Control-click) the app icon and choose **Open**. When the dialog appears saying the developer cannot be verified, click **Open** to proceed. Alternatively, open **System Settings --> Privacy & Security** and click **Open Anyway** next to the blocked entry. This one-time approval is all that is needed; subsequent launches proceed normally.
 
@@ -42,4 +42,4 @@ On first launch the app registers itself as the default handler for `.myst`, `.m
 
 ### Automatic Updates
 
-Mystral Editor checks for updates automatically on each startup. When a new release is published on GitHub, the app downloads it in the background and prompts you to restart and apply the update. No manual download is required for subsequent releases.
+Mystral Studio checks for updates automatically on each startup. When a new release is published on GitHub, the app downloads it in the background and prompts you to restart and apply the update. No manual download is required for subsequent releases.

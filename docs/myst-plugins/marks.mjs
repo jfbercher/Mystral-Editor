@@ -289,7 +289,7 @@ const marks = {
 };
 
 const plugin = {
-  name: "Mystral Editor — strikethrough and highlight",
+  name: "Mystral Studio — strikethrough and highlight",
   transforms: [marks],
 };
 

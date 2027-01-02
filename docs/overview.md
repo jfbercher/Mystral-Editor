@@ -4,9 +4,9 @@ title: Overview
 
 ### Overview 
 
-**[Mystral Editor](https://github.com/jfbercher/Mystral-Editor)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/)[^MyST] support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
+**[Mystral Studio](https://github.com/jfbercher/Mystral-Studio)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/)[^MyST] support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
 
-Mystral Editor begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications. Mystral Editor uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all Myst-Editor's main strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
+Mystral Studio begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications. Mystral Studio uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all Myst-Editor's main strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
 
 
 ### Main features of Mystral
@@ -18,11 +18,11 @@ Mystral Editor begun as a fork of [Myst-Editor](https://github.com/antmicro/myst
 * ****Six viewing modes****, including an *inline* mode that renders each block in place and opens only the block containing the cursor in source mode; a embedded view of the *generated MyST website*, and preview of *slides*. 
 * ****One codebase, two forms****: a [desktop application](desktop-application-(tauri).md) for macOS, Windows, and Linux (x86-64 and ARM64) with local file system access, or a web application that can be deployed anywhere without installation.
 * ****Git from the editor****: see what changed since the last commit, read the diffs, commit and push — using the `git` of your machine, your own configuration and your own credentials. Nothing is fetched, pulled or committed without being asked, see [git](git.md).
-* **Comprehensive documentation and extensive customization options**: [customisation reference](customisation-reference.md), [css variables](mystral-editor-css-variables.md),  configurable [keyboard shortcuts](keyboard_shortcuts_en.md), 
+* **Comprehensive documentation and extensive customization options**: [customisation reference](customisation-reference.md), [css variables](mystral-studio-css-variables.md),  configurable [keyboard shortcuts](keyboard_shortcuts_en.md), 
 
 
 
-Mystral Editor ships in two forms:
+Mystral Studio ships in two forms:
 
 - **Native desktop applications** via Tauri (macOS, Linux, Windows) with access to the local file system
 - **Web mode** application, deployable on any website and thus  usable in any browser without installation. A minimal Node.js server is also provided that allows to use the `dist` distribution locally, without real app.
@@ -37,9 +37,9 @@ The original Myst-Editor is distributed under an Apache 2.0 license. The two fol
 
 ### Features Inherited from Myst-Editor
 
-Mystral Editor uses the original Myst-Editor as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths (live preview, inline mode, suggestions, diff view, themes).
+Mystral Studio uses the original Myst-Editor as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths (live preview, inline mode, suggestions, diff view, themes).
 
-Mystral Editor retains and extends all upstream editor features:
+Mystral Studio retains and extends all upstream editor features:
 
 - **Live preview and dual-pane sync**: changes are immediately reflected in the preview, with cursor-based highlight and scroll synchronization.
 - **Inline mode**: toggle Markdown rendering directly on the editor lines.

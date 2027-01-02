@@ -1,12 +1,12 @@
 ---
 title: Executable content -- code cells
-subtitle: Mystral Editor
+subtitle: Mystral Studio
 authors:
   - jfbercher
   - with a draft by Claude code
 date: 2026-09-27
 license: GPL-3.0-or-later
-github: https://github.com/jfbercher/Mystral-Editor
+github: https://github.com/jfbercher/Mystral-Studio
 bibliography: references.bib
 citation-style: author-year # or numeric
 citation-template: "{authors} ({year}). *{title}*. {container}{volume}{pages}.{doilink}"
@@ -40,7 +40,7 @@ math:
 :::
 
 
-**Mystral Editor runs Python inside the document!** A `code-cell` block becomes a small editor with its own toolbar; running it executes the code in a Python interpreter living in the page, and the result appears underneath.
+**Mystral Studio runs Python inside the document!** A `code-cell` block becomes a small editor with its own toolbar; running it executes the code in a Python interpreter living in the page, and the result appears underneath.
 
 For a scientific editor, this is more than a convenience; it changes how you write a document. The prose, the computation, and the figure it produces live in one file and travel together, so a number in a sentence and the code that produced it cannot drift apart: change the data and re-run, and the text follows. A colleague opening the file gets the argument and the means of checking it at once, without a separate notebook to locate, a script to reconstruct or an environment to install — the interpreter comes with the page. It is the same promise as a computational notebook, made to a document meant to be read rather than a notebook that happens to contain prose. 
 

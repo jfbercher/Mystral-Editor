@@ -1,12 +1,12 @@
 
 title: Executable content -- code cells
-subtitle: Mystral Editor
+subtitle: Mystral Studio
 authors:
   - jfbercher
   - with a draft by Claude code
 date: 2026-09-27
 license: GPL-3.0-or-later
-github: https://github.com/jfbercher/Mystral-Editor
+github: https://github.com/jfbercher/Mystral-Studio
 bibliography: references.bib
 citation-style: author-year # or numeric
 citation-template: "{authors} ({year}). *{title}*. {container}{volume}{pages}.{doilink}"

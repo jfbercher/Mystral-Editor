@@ -69,5 +69,5 @@ const exerciseAdmonition = {
   },
 };
 
-const plugin = { name: "Mystral Editor — exercises", transforms: [exerciseAdmonition] };
+const plugin = { name: "Mystral Studio — exercises", transforms: [exerciseAdmonition] };
 export default plugin;

@@ -282,7 +282,7 @@ export function admonitionPreamble(kinds, { plain = false, colors = DEFAULT_ADMO
   if (!used.length && !plain) return "";
 
   const lines = [
-    "% >>> Mystral Editor: admonitions styled by kind",
+    "% >>> Mystral Studio: admonitions styled by kind",
     "\\usepackage[most]{tcolorbox}",
     // A title can hold a live reference -- a solution names its exercise --
     // and hyperref's default red is unreadable on a coloured bar. Set locally,
@@ -315,7 +315,7 @@ export function admonitionPreamble(kinds, { plain = false, colors = DEFAULT_ADMO
         "colback=mystcolplain!6!white, colframe=mystcolplain, #1}",
     );
   }
-  lines.push("% <<< Mystral Editor");
+  lines.push("% <<< Mystral Studio");
   return `${lines.join("\n")}\n`;
 }
 

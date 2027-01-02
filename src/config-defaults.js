@@ -144,7 +144,7 @@ export const DEFAULT_CONFIG = {
   // A site may refuse to be shown inside a frame, and gives no error when it
   // does: the pane carries a line offering to open the address in the
   // browser, which is the way out in that case.
-  docsUrl: "https://mystral-editor.readthedocs.io/en/latest/",
+  docsUrl: "https://mystral-studio.readthedocs.io/en/latest/",
 
   // The headings of the two sections the editor appends to a document: the
   // notes collected from `[^label]` definitions, and the bibliography built

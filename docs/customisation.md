@@ -2,9 +2,9 @@
 title: Customisation
 ---
 
-Mystral Editor can be customised through two optional files: **`config.json`** (runtime settings) and **`custom.css`** (stylesheet overrides). Neither file is required — the app runs fine without them, falling back to built-in defaults.
+Mystral Studio can be customised through two optional files: **`config.json`** (runtime settings) and **`custom.css`** (stylesheet overrides). Neither file is required — the app runs fine without them, falling back to built-in defaults.
 
-- **`config.json`** accepts any subset of the keys defined in `config-defaults.js` (`suspendAfterMs`, `autosaveIntervalMs`, `shortcuts`, `pyodide.resetCwdOnRun`, etc.) as well as a `data_directives` object to extend or override the built-in MyST directive registry. An example of `config.json` can be seen on the public folder in the repo: [config.json](https://raw.githubusercontent.com/jfbercher/Mystral-Editor/refs/heads/main/src/public/config.json).
+- **`config.json`** accepts any subset of the keys defined in `config-defaults.js` (`suspendAfterMs`, `autosaveIntervalMs`, `shortcuts`, `pyodide.resetCwdOnRun`, etc.) as well as a `data_directives` object to extend or override the built-in MyST directive registry. An example of `config.json` can be seen on the public folder in the repo: [config.json](https://raw.githubusercontent.com/jfbercher/Mystral-Studio/refs/heads/main/src/public/config.json).
 
 - **`custom.css`** is injected after the application stylesheet, so any CSS variable or rule defined there takes precedence.
 

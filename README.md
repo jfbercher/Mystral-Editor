@@ -1,5 +1,5 @@
 
-[![Documentation Status](https://readthedocs.org/projects/mystral-editor/badge/?version=latest)](https://mystral-editor.readthedocs.io/en/latest/)   
+[![Documentation Status](https://readthedocs.org/projects/mystral-studio/badge/?version=latest)](https://mystral-studio.readthedocs.io/en/latest/)   
 
 Sponsor:
 
@@ -7,13 +7,13 @@ Sponsor:
 
 
 
-**[Mystral Editor](https://github.com/jfbercher/Mystral-Editor)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/) support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
+**[Mystral Studio](https://github.com/jfbercher/Mystral-Studio)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/) support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
 
-[Mystral Editor](https://github.com/jfbercher/Mystral-Editor) begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor built on the [MyST Markdown](https://myst-parser.readthedocs.io/) syntax. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications, Mystral Editor uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
+[Mystral Studio](https://github.com/jfbercher/Mystral-Studio) begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor built on the [MyST Markdown](https://myst-parser.readthedocs.io/) syntax. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications, Mystral Studio uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
 
 
 ---
-👉🏼 📑 **[Mystral Documentation available at readthedocs](https://mystral-editor.readthedocs.io/en/latest/)**.
+👉🏼 📑 **[Mystral Documentation available at readthedocs](https://mystral-studio.readthedocs.io/en/latest/)**.
 
 --- 
 
@@ -70,18 +70,18 @@ The original Myst-Editor is distributed under an Apache 2.0 license. The two fol
 
 ## Getting Started
 
-Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Editor/releases). Download the package for your platform.
+Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Studio/releases). Download the package for your platform.
 
 Each release carries the following packages, where `x.x.x` is the version number of the release:
 
 
 | System | Processor | Package |
 | --- | --- | --- |
-| macOS | Apple Silicon | `Mystral Editor_x.x.x_aarch64.dmg` |
-| macOS | Intel | `Mystral Editor_x.x.x_x64.dmg` |
-| Windows | x86-64 | `Mystral Editor_x.x.x_x64-setup.exe` (installer) or `Mystral Editor_x.x.x_x64_en-US.msi` |
-| Linux | x86-64 | `Mystral Editor_x.x.x_amd64.deb`, `Mystral Editor-x.x.x-1.x86_64.rpm` or `Mystral Editor_x.x.x_amd64.AppImage` |
-| Linux | ARM64 | `Mystral Editor_x.x.x_arm64.deb`, `Mystral Editor-x.x.x-1.aarch64.rpm` or `Mystral Editor_x.x.x_aarch64.AppImage` |
+| macOS | Apple Silicon | `Mystral Studio_x.x.x_aarch64.dmg` |
+| macOS | Intel | `Mystral Studio_x.x.x_x64.dmg` |
+| Windows | x86-64 | `Mystral Studio_x.x.x_x64-setup.exe` (installer) or `Mystral Studio_x.x.x_x64_en-US.msi` |
+| Linux | x86-64 | `Mystral Studio_x.x.x_amd64.deb`, `Mystral Studio-x.x.x-1.x86_64.rpm` or `Mystral Studio_x.x.x_amd64.AppImage` |
+| Linux | ARM64 | `Mystral Studio_x.x.x_arm64.deb`, `Mystral Studio-x.x.x-1.aarch64.rpm` or `Mystral Studio_x.x.x_aarch64.AppImage` |
 
 For the website, the files must be compiled manually using the `npm run build` command, then the files generated in `/dist` directory copied to the target website.
 
@@ -89,7 +89,7 @@ The remaining files of a release are not meant to be downloaded by hand: the `.a
 
 ### macOS
 
-After downloading the `.dmg`, drag **Mystral Editor** into your Applications folder. Because the app is not notarized, macOS Gatekeeper will warn that it is from an "unidentified developer."
+After downloading the `.dmg`, drag **Mystral Studio** into your Applications folder. Because the app is not notarized, macOS Gatekeeper will warn that it is from an "unidentified developer."
 
 > To open it the first time, right-click (or Control-click) the app icon and choose **Open**. When the dialog appears saying the developer cannot be verified, click **Open** to proceed. Alternatively, open **System Settings --> Privacy & Security** and click **Open Anyway** next to the blocked entry. This one-time approval is all that is needed; subsequent launches proceed normally.
 
@@ -112,6 +112,6 @@ Install the `.deb` (Debian, Ubuntu and derivatives) or the `.rpm` (Fedora, openS
 Nothing else is needed: the first time an export runs, the editor finds both commands and records where they are in `config.json`, as `export.mystPath` and `export.nodePath`. If it cannot find them it says so, and those two settings let you point at them yourself; see [Customisation](customisation.md).
 
 ---
- 📑  Full `Documentation` available at [readthedocs](https://mystral-editor.readthedocs.io/en/latest/).
+ 📑  Full `Documentation` available at [readthedocs](https://mystral-studio.readthedocs.io/en/latest/).
  
 --- 

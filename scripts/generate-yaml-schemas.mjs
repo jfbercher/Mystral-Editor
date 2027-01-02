@@ -240,7 +240,7 @@ const withOurs = (lists, ours) => ({ ...open([].concat(lists)), ...ours });
 
 const pageSchema = {
   $schema: "http://json-schema.org/draft-07/schema#",
-  $id: "https://mystral-editor.local/schemas/frontmatter.schema.json",
+  $id: "https://mystral-studio.local/schemas/frontmatter.schema.json",
   title: "MyST document frontmatter",
   type: "object",
   properties: withOurs([PAGE_FRONTMATTER_KEYS], OURS),
@@ -249,7 +249,7 @@ const pageSchema = {
 
 const projectSchema = {
   $schema: "http://json-schema.org/draft-07/schema#",
-  $id: "https://mystral-editor.local/schemas/myst.schema.json",
+  $id: "https://mystral-studio.local/schemas/myst.schema.json",
   title: "MyST project configuration (myst.yml)",
   type: "object",
   properties: {

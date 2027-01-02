@@ -348,7 +348,7 @@ const clearDirective = {
 };
 
 const plugin = {
-  name: "Mystral Editor — lists of figures and tables",
+  name: "Mystral Studio — lists of figures and tables",
   directives: [
     listDirective("list-of-figures", "listoffigures", "listoffigures", "A list of the document's figures."),
     listDirective("list-of-tables", "listoftables", "listoftables", "A list of the document's tables."),

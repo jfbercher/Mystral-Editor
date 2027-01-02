@@ -3,7 +3,7 @@ title: Directives and roles
 extends: mdocs_fm.yml
 ---
 
-This document presents what directives and roles Mystral Editor understands, and where each piece comes from. 
+This document presents what directives and roles Mystral Studio understands, and where each piece comes from. 
 
 Three origins are distinguished throughout:
 
@@ -121,7 +121,7 @@ A reference to a solution is therefore written with the exercise's number: `[](#
 
 ### Executable content
 
-This is an important addition in Mystral Editor: the existing placeholder `code-cell`is enhanced as a true Python cell run by Pyodide, with its own editor and toolbar.
+This is an important addition in Mystral Studio: the existing placeholder `code-cell`is enhanced as a true Python cell run by Pyodide, with its own editor and toolbar.
 
 :::{table} Executable content
 :label: executable_content

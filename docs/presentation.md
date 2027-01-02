@@ -1,5 +1,5 @@
 ---
-title: Mystral Editor - General Presentation
+title: Mystral Studio - General Presentation
 numbering:
   figure: true
 exports:
@@ -23,9 +23,9 @@ date: 2026-10-14
 
 ### Overview 
 
-**[Mystral Editor](https://github.com/jfbercher/Mystral-Editor)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/)[^MyST] support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
+**[Mystral Studio](https://github.com/jfbercher/Mystral-Studio)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/)[^MyST] support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
 
-Mystral Editor begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications. Mystral Editor uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all Myst-Editor's main strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder).
+Mystral Studio begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications. Mystral Studio uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all Myst-Editor's main strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder).
 
 
 ### Main features of Mystral
@@ -37,11 +37,11 @@ Mystral Editor begun as a fork of [Myst-Editor](https://github.com/antmicro/myst
 * ****Six viewing modes****, including an *inline* mode that renders each block in place and opens only the block containing the cursor in source mode; a embedded view of the *generated MyST website*, and preview of *slides*
 * ****One codebase, two forms****: a [desktop application](desktop-application-(tauri).md) for macOS, Windows, and Linux (x86-64 and ARM64) with local file system access, or a web application that can be deployed anywhere without installation.
 * ****Git from the editor****: see what changed since the last commit, read the diffs, commit and push — using the `git` of your machine, your own configuration and your own credentials. Nothing is fetched, pulled or committed without being asked, see [git](git.md).
-* **Comprehensive documentation and extensive customization options**: [customisation reference](customisation-reference.md), [css variables](mystral-editor-css-variables.md),  configurable [keyboard shortcuts](keyboard_shortcuts_en.md), 
+* **Comprehensive documentation and extensive customization options**: [customisation reference](customisation-reference.md), [css variables](mystral-studio-css-variables.md),  configurable [keyboard shortcuts](keyboard_shortcuts_en.md), 
 
 
 
-Mystral Editor ships in two forms:
+Mystral Studio ships in two forms:
 
 - **Native desktop applications** via Tauri (macOS, Linux, Windows) with access to the local file system
 - **Web mode** application, deployable on any website and thus  usable in any browser without installation. A minimal Node.js server is also provided that allows to use the `dist` distribution locally, without real app.
@@ -57,9 +57,9 @@ The original Myst-Editor is distributed under an Apache 2.0 license. The two fol
 
 ### Features Inherited from Myst-Editor
 
-Mystral Editor uses the original Myst-Editor as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths (live preview, inline mode, suggestions, diff view, and themes).
+Mystral Studio uses the original Myst-Editor as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths (live preview, inline mode, suggestions, diff view, and themes).
 
-Mystral Editor retains and extends all upstream editor features:
+Mystral Studio retains and extends all upstream editor features:
 
 - **Live preview and dual-pane sync**: changes are immediately reflected in the preview, with cursor-based highlight and scroll synchronization.
 - **Inline mode**: toggle Markdown rendering directly on the editor lines.
@@ -211,7 +211,7 @@ A comparison that cannot be made is never treated as a conflict: a document with
 (scientific_authoring)=
 ## Scientific Authoring
 
-This is a major contribution of Mystral Editor over upstream.
+This is a major contribution of Mystral Studio over upstream.
 
 ### Equations and *Mathematics*
 
@@ -299,7 +299,7 @@ Inserting a footnote.
 :::
 
 
-The inline marker renders as a superscript link. At the end of the document, Mystral Editor collects all definitions and generates a numbered *Footnotes* section with backlinks to each inline reference.
+The inline marker renders as a superscript link. At the end of the document, Mystral Studio collects all definitions and generates a numbered *Footnotes* section with backlinks to each inline reference.
 
 ### Enhanced Admonitions
 
@@ -443,7 +443,7 @@ The proposals that matter most for a scientific document are the ones read from 
 
 ## Python Executable Code Cells
 
-Mystral Editor integrates by default [Pyodide](https://pyodide.org/), which is a WebAssembly port of CPython, to support live, in-browser Python execution *directly in the document*. Optionally, in desktop apps, one can also select and use a local Jupyter kernel.  
+Mystral Studio integrates by default [Pyodide](https://pyodide.org/), which is a WebAssembly port of CPython, to support live, in-browser Python execution *directly in the document*. Optionally, in desktop apps, one can also select and use a local Jupyter kernel.  
 What a kernel brings beyond files is a real interrupt on a runaway loop, the packages already installed on the machine including those with compiled extensions, `subprocess` and threads, and the kernel's own completion — which knows the live objects rather than deducing from the text, and therefore answers only once a cell has run. Pyodide remains the default and the only engine of the web build, and a document that says nothing runs there.
 
 
@@ -638,7 +638,7 @@ This follows MyST spec: lines starting with `%` are hidden from the preview. Key
 
 ## Theming and Interface
 
-Mystral Editor ships explicit **light**  and **dark themes**, each defined as a full `CSSStyleSheet` with dedicated color tokens for the editor UI and CodeMirror syntax highlighting. Theme switching applies to both the main document and each editor's Shadow DOM.
+Mystral Studio ships explicit **light**  and **dark themes**, each defined as a full `CSSStyleSheet` with dedicated color tokens for the editor UI and CodeMirror syntax highlighting. Theme switching applies to both the main document and each editor's Shadow DOM.
 
 Users can further customize the appearance with an optional `custom.css` file (scoped to `#myst-css-namespace`) that is loaded at startup and applied on top of the built-in themes. See [Customisation section](#customisation).
 
@@ -646,7 +646,7 @@ CodeMirror syntax highlighting colors are driven by CSS custom properties, makin
 
 ## Desktop Application (Tauri)
 
-Mystral Editor is packaged as a native cross-platform desktop application using [Tauri](https://tauri.app/), with pre-built releases for **macOS** (Apple Silicon and Intel), **Linux** (x64 and ARM64), and **Windows**. The app is registered as the default handler for `.myst`, `.md`, `.markdown`, and `.txt` files.
+Mystral Studio is packaged as a native cross-platform desktop application using [Tauri](https://tauri.app/), with pre-built releases for **macOS** (Apple Silicon and Intel), **Linux** (x64 and ARM64), and **Windows**. The app is registered as the default handler for `.myst`, `.md`, `.markdown`, and `.txt` files.
 
 Key Tauri-specific features:
 
@@ -675,9 +675,9 @@ For users who prefer a browser-based setup, a minimal Node.js server (`server.mj
 (customisation)=
 ## Customisation
 
-Mystral Editor can be customised through two optional files: **`config.json`** (runtime settings) and **`custom.css`** (stylesheet overrides). Neither file is required — the app runs fine without them, falling back to built-in defaults.
+Mystral Studio can be customised through two optional files: **`config.json`** (runtime settings) and **`custom.css`** (stylesheet overrides). Neither file is required — the app runs fine without them, falling back to built-in defaults.
 
-- **`config.json`** accepts any subset of the keys defined in `config-defaults.js` (`suspendAfterMs`, `autosaveIntervalMs`, `shortcuts`, `pyodide.resetCwdOnRun`, etc.) as well as a `data_directives` object to extend or override the built-in MyST directive registry. An example of `config.json` can be seen on the public folder in the repo: [config.json](https://raw.githubusercontent.com/jfbercher/Mystral-Editor/refs/heads/main/src/public/config.json).
+- **`config.json`** accepts any subset of the keys defined in `config-defaults.js` (`suspendAfterMs`, `autosaveIntervalMs`, `shortcuts`, `pyodide.resetCwdOnRun`, etc.) as well as a `data_directives` object to extend or override the built-in MyST directive registry. An example of `config.json` can be seen on the public folder in the repo: [config.json](https://raw.githubusercontent.com/jfbercher/Mystral-Studio/refs/heads/main/src/public/config.json).
 
 - **`custom.css`** is injected after the application stylesheet, so any CSS variable or rule defined there takes precedence.
 
@@ -717,7 +717,7 @@ For *Tauri desktop apps*:
 
 ## Getting Started
 
-Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Editor/releases). Download the package for your platform.
+Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Studio/releases). Download the package for your platform.
 
 Each release carries the following packages, where `x.x.x` is the version number of the release:
 
@@ -726,11 +726,11 @@ Each release carries the following packages, where `x.x.x` is the version number
 
 | System | Processor | Package |
 | --- | --- | --- |
-| macOS | Apple Silicon | `Mystral Editor_x.x.x_aarch64.dmg` |
-| macOS | Intel | `Mystral Editor_x.x.x_x64.dmg` |
-| Windows | x86-64 | `Mystral Editor_x.x.x_x64-setup.exe` (installer) or `Mystral Editor_x.x.x_x64_en-US.msi` |
-| Linux | x86-64 | `Mystral Editor_x.x.x_amd64.deb`, `Mystral Editor-x.x.x-1.x86_64.rpm` or `Mystral Editor_x.x.x_amd64.AppImage` |
-| Linux | ARM64 | `Mystral Editor_x.x.x_arm64.deb`, `Mystral Editor-x.x.x-1.aarch64.rpm` or `Mystral Editor_x.x.x_aarch64.AppImage` |
+| macOS | Apple Silicon | `Mystral Studio_x.x.x_aarch64.dmg` |
+| macOS | Intel | `Mystral Studio_x.x.x_x64.dmg` |
+| Windows | x86-64 | `Mystral Studio_x.x.x_x64-setup.exe` (installer) or `Mystral Studio_x.x.x_x64_en-US.msi` |
+| Linux | x86-64 | `Mystral Studio_x.x.x_amd64.deb`, `Mystral Studio-x.x.x-1.x86_64.rpm` or `Mystral Studio_x.x.x_amd64.AppImage` |
+| Linux | ARM64 | `Mystral Studio_x.x.x_arm64.deb`, `Mystral Studio-x.x.x-1.aarch64.rpm` or `Mystral Studio_x.x.x_aarch64.AppImage` |
 :::
 
 For the website, the files must be compiled manually using the `npm run build` command, then the files generated in `/dist` directory copied to the target website.
@@ -739,7 +739,7 @@ The remaining files of a release are not meant to be downloaded by hand: the `.a
 
 ### macOS
 
-After downloading the `.dmg`, drag **Mystral Editor** into your Applications folder. Because the app is not notarized, macOS Gatekeeper will warn that it is from an "unidentified developer."
+After downloading the `.dmg`, drag **Mystral Studio** into your Applications folder. Because the app is not notarized, macOS Gatekeeper will warn that it is from an "unidentified developer."
 
 To open it the first time, right-click (or Control-click) the app icon and choose **Open**. When the dialog appears saying the developer cannot be verified, click **Open** to proceed. Alternatively, open **System Settings --> Privacy & Security** and click **Open Anyway** next to the blocked entry. This one-time approval is all that is needed; subsequent launches proceed normally.
 
@@ -757,7 +757,7 @@ On first launch the app registers itself as the default handler for `.myst`, `.m
 
 ### Automatic Updates
 
-Mystral Editor checks for updates automatically on each startup. When a new release is published on GitHub, the app downloads it in the background and prompts you to restart and apply the update. No manual download is required for subsequent releases.
+Mystral Studio checks for updates automatically on each startup. When a new release is published on GitHub, the app downloads it in the background and prompts you to restart and apply the update. No manual download is required for subsequent releases.
 
 ## Contributing
 
@@ -772,12 +772,12 @@ Mystral Editor checks for updates automatically on each startup. When a new rele
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/jfbercher/Mystral-Editor.git
-cd Mystral-Editor
+git clone https://github.com/jfbercher/Mystral-Studio.git
+cd Mystral-Studio
 npm install
 ```
 
-Mystral Editor requires a few additional packages beyond the upstream baseline:
+Mystral Studio requires a few additional packages beyond the upstream baseline:
 
 ```bash
 npm install katex markdown-it-texmath js-yaml @codemirror/lang-python
@@ -874,7 +874,7 @@ This updates the version string in `src-tauri/Cargo.toml` and `tauri.conf.json`,
 
 ## Differences vs Myst-Editor (Summary)
 
-| Feature | Myst-Editor (upstream) | Mystral Editor  |
+| Feature | Myst-Editor (upstream) | Mystral Studio  |
 | --- | --- | --- |
 | Deployment | Embeddable Preact component for web apps | Desktop app (Tauri) + web server mode |
 | File management | None (text passed via JS API) | Open, Save, Save As, Autosave, Backup, Recent files |

@@ -4,7 +4,7 @@ title: Customisation Reference
 
 ## Overview
 
-Mystral Editor reads two optional files at startup. Neither is required: without them, the app runs fine on its built-in defaults.
+Mystral Studio reads two optional files at startup. Neither is required: without them, the app runs fine on its built-in defaults.
 
 | File | Purpose |
 |---|---|
@@ -116,7 +116,7 @@ Both headings are raw HTML in a generated block, so neither is numbered by the h
 ## `docsUrl` — where the Documentation view points
 
 ```json
-"docsUrl": "https://mystral-editor.readthedocs.io/en/latest/"
+"docsUrl": "https://mystral-studio.readthedocs.io/en/latest/"
 ```
 
 The Documentation button, and `Mod-Shift-h`, show that address in a pane — the same kind of pane as the MyST site, and a separate view from it, so reading the documentation takes nothing from a site that is being served.

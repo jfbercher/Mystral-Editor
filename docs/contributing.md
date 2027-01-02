@@ -13,12 +13,12 @@ title: Contributing
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/jfbercher/Mystral-Editor.git
-cd Mystral-Editor
+git clone https://github.com/jfbercher/Mystral-Studio.git
+cd Mystral-Studio
 npm install
 ```
 
-Mystral Editor requires a few additional packages beyond the upstream baseline:
+Mystral Studio requires a few additional packages beyond the upstream baseline:
 
 ```bash
 npm install katex markdown-it-texmath js-yaml @codemirror/lang-python

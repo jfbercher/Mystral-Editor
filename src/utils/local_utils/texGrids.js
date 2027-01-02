@@ -25,7 +25,7 @@
  * node, and a space before a minipage shows as an indent nobody asked for.
  */
 export const GRID_PREAMBLE = [
-  "% >>> Mystral Editor: grids",
+  "% >>> Mystral Studio: grids",
   "\\usepackage{capt-of}",
   "\\newcommand{\\mystgridbegin}{\\par\\medskip\\noindent\\ignorespaces}",
   // The gap between two cells is taken out of each cell rather than added
