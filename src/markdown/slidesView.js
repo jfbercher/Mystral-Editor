@@ -584,6 +584,24 @@ function inCellEditor() {
 }
 
 /**
+ * True when the caret sits in the document's own editor rather than in the
+ * deck or in a cell.
+ *
+ * While a talk is on screen that is a misplaced caret, whoever put it there,
+ * and it is worth naming because it is invisible: the editor is not even
+ * shown, and CodeMirror answers the arrows and the space bar by moving a
+ * caret nobody can see -- calling preventDefault on the way, which is
+ * precisely what tells the deck to keep out.
+ */
+function inMainEditor(preview) {
+  const el = deepActiveElement();
+  if (!el || !el.closest) return false;
+  // A cell's editor is an editor one can see and meant to be typed in.
+  if (el.closest(".pyodide-wrapper") || preview.contains(el)) return false;
+  return !!el.closest(".cm-editor");
+}
+
+/**
  * Turn `preview` into a strip of slides, and keep it measured.
  * @returns {() => void} a cleanup that undoes everything it set.
  */
@@ -693,18 +711,27 @@ export function attachSlideView(
     if (!(box.width > 0) || !(box.height > 0)) return false;
     const across = (ev.clientX - box.left) / box.width;
     if (across < share || across > 1 - share) return true;
-    // And the top, where a deck that asked for four zones put the panorama.
-    // Writing is on by default with a mouse, so the band that opens the
-    // panorama was taking ink instead of opening it -- the click being eaten
-    // by the stroke it had just laid. A deck that asked for that control has
-    // already decided the top is a control; only the strip is reserved, not
-    // the whole band, so a title can still be written over.
-    if (getSettings()?.tapFull !== true) return false;
-    return (ev.clientY - box.top) / box.height < share;
+    // And the band at the top, where a deck that asked for four zones put the
+    // panorama. Writing is on by default with a mouse, so that band was
+    // taking ink instead of opening -- the click eaten by the stroke it had
+    // just laid, which reads as "the tap zones are not taken into account".
+    // A deck that asked for that control has already decided the top is a
+    // control.
+    //
+    // The zone answers for its own extent rather than a second number of our
+    // own: a band that opens the panorama over part of itself and writes over
+    // the rest is how this was discovered.
+    if (!zonesApply() || getSettings()?.tapFull !== true) return false;
+    return tapZoneAt(ev.clientX, ev.clientY, box, { full: true }) === "overview";
   };
 
   const ink = createSlideInk(preview, getSettings, {
-    blocked: (ev) => laser.isOn() || (ev ? inNavStrip(ev) : false),
+    // Never in the panorama: a wall of thumbnails is a picture of the talk,
+    // not a surface to write on, and a stroke laid there would reappear over
+    // whatever slide one landed on. It also ate the click that chooses a
+    // slide -- a click that moves nowhere still lays a dot, and the pen
+    // answers for the click that follows it. Only the keyboard got out.
+    blocked: (ev) => laser.isOn() || panorama || (ev ? inNavStrip(ev) : false),
     onChange: () => {
       currentInk = ink.snapshot("id");
       inkLaid = true;
@@ -1417,15 +1444,29 @@ export function attachSlideView(
     if (ev.key === "PageDown") return void (ev.preventDefault(), go(1));
     if (ev.key === "PageUp") return void (ev.preventDefault(), go(-1));
 
+    const inCell = inCellEditor();
+
+    // The caret left behind in the document, which happens when the talk was
+    // opened by something other than a hand: a deck reached by a link, with
+    // `?mode=show`, is presented as soon as its first slide exists, and the
+    // document then finishes loading and puts the caret back where a document
+    // belongs. The focus is taken here, on the key itself, rather than trusted
+    // to the moment the talk opened -- that moment has no way of knowing what
+    // will happen after it. The key that found the caret misplaced is acted on
+    // rather than spent, since it was never the editor's to answer.
+    const strayCaret = !inCell && inMainEditor(preview);
+    if (strayCaret) {
+      document.activeElement?.blur?.();
+      preview.focus?.({ preventScroll: true });
+    }
+
     // Already dealt with by whoever had the focus, or by whatever was on top:
     // a cell's editor and the figure viewer both call preventDefault on the
     // keys they use. A second guard, resting on a different fact than the
     // first -- knowing *that* a key was consumed needs nothing of where the
     // caret is, so it holds where asking the focus would mislead. The tab
     // manager's own global shortcuts are written the same way.
-    if (ev.defaultPrevented) return;
-
-    const inCell = inCellEditor();
+    if (ev.defaultPrevented && !strayCaret) return;
 
     if (ev.key === "Escape" && !inCell) return void (ev.preventDefault(), stopPresenting());
 

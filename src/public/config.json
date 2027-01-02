@@ -103,7 +103,7 @@
     "slideTop": 0,
     "captionFontSize": "",
     "tapZones": {
-      "who": "touch",
+      "who": "all",
       "how": "four"
     },
     "header": "",

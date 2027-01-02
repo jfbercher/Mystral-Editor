@@ -186,6 +186,16 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
   tab.setCurrentFilePathParam = (value) => { tab.currentFilePathParam = value; };
   tab.toggleAutoSave = () => { tab.autoSaveEnabled = !tab.autoSaveEnabled; return tab.autoSaveEnabled; };
 
+  /**
+   * True while a talk is on screen, where the keyboard belongs to the deck.
+   *
+   * A document loaded at that moment -- a parcel followed from a link, with
+   * `?mode=show` -- must not take the caret back: the editor is not even
+   * visible, and it would answer the arrows and the space bar by moving a
+   * caret nobody can see, and a letter by writing it into the document.
+   */
+  const talkOnScreen = () => !!document.getElementById(editorId)?.shadowRoot?.querySelector(".presenting");
+
   tab.setEditorTextBefore = (newText) => {
     if (timing_debug) {const tE = performance.now();}
     const view = window.myst_editor[editorId]?.main_editor;
@@ -194,7 +204,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
       return;
     }
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: newText }, selection: { anchor: 0 } });
-    view.focus();
+    if (!talkOnScreen()) view.focus();
     if (timing_debug) console.log("setEditorText:", (performance.now() - tE).toFixed(0));
   };
 
@@ -205,7 +215,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
     // Same text, but still a document being loaded: a restored tab is created
     // with its content already in place.
     if (shouldFoldFrontmatter()) foldFrontmatter(view);
-    view.focus();
+    if (!talkOnScreen()) view.focus();
     return;
   }
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: newText }, selection: { anchor: 0 } });
@@ -213,7 +223,7 @@ export function createTabState(editorId, onFileChanged, onDirtyChanged) {
   // than in an extension because this is the one place that knows a *document*
   // has been loaded, as opposed to the text having been edited.
   if (shouldFoldFrontmatter()) foldFrontmatter(view);
-  view.focus();
+  if (!talkOnScreen()) view.focus();
 };
 
   tab.setSubtitleOld = async (text) => {

@@ -715,6 +715,8 @@ For *Tauri desktop apps*:
 | Linux | `~/.config/MystralStudio/` |
 | Windows | `%APPDATA%\MystralStudio\` |
 
+The desktop app reads the `config.json` shipped with it first, then the one in the directory above, which overrides only the keys it names: a project keeps its own settings, and the machine adds what is its own. That directory is named after the application, so a file left in the directory of an earlier name is read no more.
+
 ## Getting Started
 
 Pre-built binaries for macOS (Apple Silicon and Intel), Linux (x64 and ARM64), and Windows are available on the [Releases page](https://github.com/jfbercher/Mystral-Studio/releases). Download the package for your platform.

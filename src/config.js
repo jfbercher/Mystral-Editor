@@ -65,15 +65,36 @@ let ready      = null;
 // Web loader — uses plain fetch() relative to the app's base URL.
 // config.json and custom.css must be placed in src/public/ (copied to dist/).
 // ---------------------------------------------------------------------------
-async function loadConfigWeb() {
+/**
+ * Read the config.json shipped with the build.
+ *
+ * The same fetch serves both platforms: the file sits beside the script in
+ * `dist/`, and the desktop webview serves that folder as the application's
+ * own. It is applied first, under the machine's file where there is one, so
+ * that a project carries its settings with it -- a checkout cloned onto
+ * another machine behaves as its author set it up, and the machine's file
+ * overrides only the keys it names.
+ *
+ * Before this, the desktop read nothing but the file in the OS config
+ * directory, named after the application's identifier. Renaming the
+ * application therefore moved that directory, and every setting in the old
+ * one was silently ignored -- the symptom being a project setting that
+ * "is not taken into account" while the same file works on the web.
+ */
+async function loadShippedConfig() {
   try {
     const res = await fetch(new URL("config.json", import.meta.url));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    _applyConfigData(data);
+    _applyConfigData(await res.json());
+    return true;
   } catch (err) {
     console.warn("config.json not loaded, using defaults.", err);
+    return false;
   }
+}
+
+async function loadConfigWeb() {
+  await loadShippedConfig();
 
   try {
     const res = await fetch("custom.css");
@@ -107,9 +128,11 @@ async function loadConfigWeb() {
 // Place config.json and/or custom.css there to customise the app.
 // ---------------------------------------------------------------------------
 async function loadConfigTauri() {
+  await loadShippedConfig();
+
   const dir = await appConfigDir();
 
-  // config.json
+  // config.json -- the machine's own, over the one just read.
   const configPath = await join(dir, "config.json");
   if (await exists(configPath)) {
     try {
