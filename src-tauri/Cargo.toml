@@ -1,6 +1,6 @@
 [package]
 name = "MystralEditor"
-version = "1.4.0"
+version = "1.4.2"
 description = "Mystral Studio"
 authors = ["jfb"]
 license = "GPL 3.0+"
