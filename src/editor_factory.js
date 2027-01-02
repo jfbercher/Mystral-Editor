@@ -164,7 +164,7 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
           action: async () => {
             const address = await askForText({
               title: "Open a course parcel from the web",
-              placeholder: "https://example.org/cours/Graphical_models.myst.zip",
+              placeholder: "https://example.org/cours/Graphical_models.mystral.zip",
               confirm: "Open",
             });
             if (!address) return;

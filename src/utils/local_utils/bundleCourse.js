@@ -208,7 +208,7 @@ export async function makeCourseBundle({ text, fileName, editorId, withCache = t
 
 /** The name a parcel takes: the document's, said plainly. */
 export function bundleName(fileName) {
-  return `${String(fileName || "document.md").replace(/\.[^./]+$/, "")}.myst.zip`;
+  return `${String(fileName || "document.md").replace(/\.[^./]+$/, "")}.mystral.zip`;
 }
 
 /**
