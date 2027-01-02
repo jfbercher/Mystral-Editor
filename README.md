@@ -7,7 +7,9 @@ Sponsor:
 
 
 
-**[Mystral Studio](https://github.com/jfbercher/Mystral-Studio)** is a lightweight, offline-capable editor with large [MyST Markdown](https://myst-parser.readthedocs.io/) support and live-preview, oriented toward academic documents, with equations, bibliography management, automatic numbering of floating elements and structured navigation.
+**[Mystral Studio](https://github.com/jfbercher/Mystral-Studio)** is a lightweight, offline-capable editor for authoring rich [MyST Markdown](https://myst-parser.readthedocs.io/) documents, with a live preview and features tailored to academic writing: mathematical equations, bibliography management, automatic numbering of figures and other floating elements, and structured navigation.
+
+More than just an editor, Mystral Studio provides an integrated environment for **computational and reproducible research**, with executable code cells powered by Pyodide or a local Jupyter kernel. It also supports the creation and delivery of **slide presentations**, including live annotations made with a stylus or mouse.
 
 [Mystral Studio](https://github.com/jfbercher/Mystral-Studio) begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor built on the [MyST Markdown](https://myst-parser.readthedocs.io/) syntax. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications, Mystral Studio uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
 
