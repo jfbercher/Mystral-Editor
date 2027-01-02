@@ -44,8 +44,8 @@ release: check-release
 	@$(set_toml_version)
 	@$(set_json_version)
 	@# Keep Cargo.lock in step: a build with --locked fails on a stale one.
-	@cd src-tauri && cargo update -p MystralEditor --offline >/dev/null 2>&1 \
-		|| cargo update -p MystralEditor >/dev/null 2>&1 || true
+	@cd src-tauri && cargo update -p MystralStudio --offline >/dev/null 2>&1 \
+		|| cargo update -p MystralStudio >/dev/null 2>&1 || true
 	@$(MAKE) --no-print-directory version
 	git add $(CARGO_TOML) $(TAURI_CONF) src-tauri/Cargo.lock
 	git commit -m 'v$(VERSION)'

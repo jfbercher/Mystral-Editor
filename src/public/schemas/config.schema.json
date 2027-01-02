@@ -294,8 +294,11 @@
           "description": "How big the text of a slide is, in pixels *of the nominal slide*. It is the one setting of this section one actually fiddles with, so it is a plain number rather than a stylesheet to override: a slide is read from the back of a room, and 16px -- a document's size -- is far too small. Everything on a slide is sized in em, so this one value scales headings, lists, maths and code together. It is nominal, so it does not depend on the width of the pane: 28 looks the same in a half-width panel and on the projector. Roughly 15 lines of body text fit at 28, 11 at 36.",
           "type": "number"
         },
+        "ruled": {
+          "description": "Ink: what a pen writes on a projected slide. The colour and the width are read in pixels of the nominal slide, like everything else here, so a line keeps its weight relative to the text at any size of screen.\n `pen: false` gives the pen back to navigation, for a deck shown with a stylus and never written on: the annotation mode, `a`, then lets the mouse or a finger draw instead. Nothing is saved yet -- strokes live on the slides of this session.\n `palmSize` is how wide a touch has to be, in screen pixels, before it is a hand resting rather than a hand writing. Measured on an iPad: a fingertip is around 63, a palm 125 to 146, a pen tip 1. It matters most in the annotation mode, where touches are allowed to draw at all. Lines to write between, on a slide made for writing on. Zero is no guide, which is the default: a blank slide is as often a diagram or a sketch, and ruling under a drawing is a hindrance rather than a help. A deck that sets it gets them on the slides the palette's + creates, and any slide says `% ruled: 12` or `% ruled: 0` for itself.",
+          "type": "number"
+        },
         "ink": {
-          "description": "Ink: what a pen writes on a projected slide. The colour and the width are read in pixels of the nominal slide, like everything else here, so a line keeps its weight relative to the text at any size of screen.\n `pen: false` gives the pen back to navigation, for a deck shown with a stylus and never written on: the annotation mode, `a`, then lets the mouse or a finger draw instead. Nothing is saved yet -- strokes live on the slides of this session.\n `palmSize` is how wide a touch has to be, in screen pixels, before it is a hand resting rather than a hand writing. Measured on an iPad: a fingertip is around 63, a palm 125 to 146, a pen tip 1. It matters most in the annotation mode, where touches are allowed to draw at all.",
           "type": "object",
           "properties": {
             "color": {
@@ -311,6 +314,10 @@
               "type": "boolean"
             },
             "margin": {
+              "type": "number"
+            },
+            "fit": {
+              "description": "How far the line written down may stand from the line drawn, in pixels of the nominal slide. A stroke is drawn live as one curve per sample, which a pen needs and a file does not: at the lift it is refitted with as few curves as this tolerance allows -- four to five times less file, measured, for a line that moves by less than a quarter of its own width. `0` keeps every sample as it was drawn.",
               "type": "number"
             },
             "palmSize": {

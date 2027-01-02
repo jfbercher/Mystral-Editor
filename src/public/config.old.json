@@ -1,0 +1,507 @@
+{
+  "editorMode": "Inline",
+  "autoSaveEnabled": true,
+  "suspendAfterMs": 3600000,
+  "checkIntervalMs": 300000,
+  "autosaveIntervalMs": 60000,
+  "recentFilesMax": 10,
+  "defaultFileName": "Untitled.md",
+  "topbarScale": 0.9,
+  "fallbackImage": "https://upload.wikimedia.org/wikipedia/commons/a/a3/Image-not-found.png",
+  "shortcuts": {
+    "save": "Mod-Shift-s",
+    "open": "Mod-Shift-o",
+    "newTab": "Mod-Shift-e",
+    "modeDual": "Mod-Shift-d",
+    "modePreview": "Mod-Shift-p",
+    "modeInline": "Mod-Shift-l",
+    "modeSlides": "Mod-Shift-m"
+  },
+  "pyodide": {
+    "resetCwdOnRun": false,
+    "figureWidth": "",
+    "exportImageScale": 2,
+    "keys": {
+      "run": "Shift-Enter",
+      "insertBelow": "Mod-Shift-Enter",
+      "inspect": "Alt-v",
+      "clear": "",
+      "runAll": "",
+      "clearAll": "",
+      "restart": "",
+      "deleteCell": "",
+      "editSource": ""
+    }
+  },
+  "export": {
+    "mystPath": "/opt/homebrew/bin/myst",
+    "nodePath": "/opt/homebrew/bin/node",
+    "pdfViaTex": true,
+    "pdfCommand": "latexmk -f {engine} -synctex=1 -interaction=batchmode -file-line-error -latexoption=\"-shell-escape\" {file}",
+    "postProcessTex": true,
+    "admonitionColors": {
+      "attention": "B5762A",
+      "caution": "B5762A",
+      "danger": "B3261E",
+      "error": "B3261E",
+      "hint": "2E7D52",
+      "important": "7B4FA8",
+      "note": "4A6FA5",
+      "seealso": "4A6FA5",
+      "tip": "2E7D52",
+      "warning": "C8800F",
+      "exercise": "1F6F8B",
+      "solution": "4F7942",
+      "plain": "666666",
+      "titleLink": "CFE8FF"
+    },
+    "sitePort": 3000,
+    "templates": {
+      "pdf": "",
+      "docx": "",
+      "tex": ""
+    },
+    "latexPath": "/opt/local/bin/latexmk"
+  },
+  "data_directives": {
+    "figure": {
+      "kind": "fig",
+      "label": "Figure",
+      "numbered": true,
+      "caption": "body"
+    },
+    "figure-md": {
+      "kind": "fig",
+      "label": "Figure",
+      "numbered": true,
+      "caption": "body",
+      "argIsLabel": true
+    },
+    "image": {
+      "kind": "fig",
+      "label": "Image",
+      "numbered": false
+    },
+    "table": {
+      "kind": "table",
+      "label": "Table",
+      "numbered": true,
+      "caption": "both"
+    },
+    "list-table": {
+      "kind": "table",
+      "label": "Table",
+      "numbered": true,
+      "caption": "both"
+    },
+    "csv-table": {
+      "kind": "table",
+      "label": "Table",
+      "numbered": true,
+      "caption": "both"
+    },
+    "math": {
+      "kind": "eq",
+      "label": "Equation",
+      "numbered": true
+    },
+    "exercise": {
+      "kind": "exercise",
+      "label": "Exercise",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "solution": {
+      "kind": "solution",
+      "label": "Solution",
+      "numbered": false,
+      "caption": "arg",
+      "reference": true
+    },
+    "exercise-start": {
+      "kind": "exercise",
+      "label": "Exercise",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "exercise-end": {
+      "kind": null
+    },
+    "solution-start": {
+      "kind": "solution",
+      "label": "Solution",
+      "numbered": false,
+      "caption": "arg",
+      "reference": true
+    },
+    "solution-end": {
+      "kind": null
+    },
+    "proof": {
+      "kind": "proof",
+      "label": "Proof",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:proof": {
+      "kind": "proof",
+      "label": "Proof",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "proof"
+    },
+    "prf:proof": {
+      "kind": "proof",
+      "label": "Proof",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "proof"
+    },
+    "theorem": {
+      "kind": "theorem",
+      "label": "Theorem",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:theorem": {
+      "kind": "theorem",
+      "label": "Theorem",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "theorem"
+    },
+    "prf:theorem": {
+      "kind": "theorem",
+      "label": "Theorem",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "theorem"
+    },
+    "lemma": {
+      "kind": "theorem",
+      "label": "Lemma",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:lemma": {
+      "kind": "theorem",
+      "label": "Lemma",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "lemma"
+    },
+    "prf:lemma": {
+      "kind": "theorem",
+      "label": "Lemma",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "lemma"
+    },
+    "corollary": {
+      "kind": "corollary",
+      "label": "Corollary",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:corollary": {
+      "kind": "corollary",
+      "label": "Corollary",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "corollary"
+    },
+    "prf:corollary": {
+      "kind": "corollary",
+      "label": "Corollary",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "corollary"
+    },
+    "proposition": {
+      "kind": "proposition",
+      "label": "Proposition",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:proposition": {
+      "kind": "proposition",
+      "label": "Proposition",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "proposition"
+    },
+    "prf:proposition": {
+      "kind": "proposition",
+      "label": "Proposition",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "proposition"
+    },
+    "property": {
+      "kind": "property",
+      "label": "Property",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:property": {
+      "kind": "property",
+      "label": "Property",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "property"
+    },
+    "prf:property": {
+      "kind": "property",
+      "label": "Property",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "property"
+    },
+    "axiom": {
+      "kind": "axiom",
+      "label": "Axiom",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:axiom": {
+      "kind": "axiom",
+      "label": "Axiom",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "axiom"
+    },
+    "prf:axiom": {
+      "kind": "axiom",
+      "label": "Axiom",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "axiom"
+    },
+    "conjecture": {
+      "kind": "conjecture",
+      "label": "Conjecture",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:conjecture": {
+      "kind": "conjecture",
+      "label": "Conjecture",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "conjecture"
+    },
+    "prf:conjecture": {
+      "kind": "conjecture",
+      "label": "Conjecture",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "conjecture"
+    },
+    "observation": {
+      "kind": "observation",
+      "label": "Observation",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:observation": {
+      "kind": "observation",
+      "label": "Observation",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "observation"
+    },
+    "prf:observation": {
+      "kind": "observation",
+      "label": "Observation",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "observation"
+    },
+    "criterion": {
+      "kind": "criterion",
+      "label": "Criterion",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:criterion": {
+      "kind": "criterion",
+      "label": "Criterion",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "criterion"
+    },
+    "prf:criterion": {
+      "kind": "criterion",
+      "label": "Criterion",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "criterion"
+    },
+    "assumption": {
+      "kind": "assumption",
+      "label": "Assumption",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:assumption": {
+      "kind": "assumption",
+      "label": "Assumption",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "assumption"
+    },
+    "prf:assumption": {
+      "kind": "assumption",
+      "label": "Assumption",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "assumption"
+    },
+    "definition": {
+      "kind": "definition",
+      "label": "Definition",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:definition": {
+      "kind": "definition",
+      "label": "Definition",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "definition"
+    },
+    "prf:definition": {
+      "kind": "definition",
+      "label": "Definition",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "definition"
+    },
+    "example": {
+      "kind": "example",
+      "label": "Example",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:example": {
+      "kind": "example",
+      "label": "Example",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "example"
+    },
+    "prf:example": {
+      "kind": "example",
+      "label": "Example",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "example"
+    },
+    "remark": {
+      "kind": "remark",
+      "label": "Remark",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:remark": {
+      "kind": "remark",
+      "label": "Remark",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "remark"
+    },
+    "prf:remark": {
+      "kind": "remark",
+      "label": "Remark",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "remark"
+    },
+    "algorithm": {
+      "kind": "algorithm",
+      "label": "Algorithm",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "proof:algorithm": {
+      "kind": "algorithm",
+      "label": "Algorithm",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "algorithm"
+    },
+    "prf:algorithm": {
+      "kind": "algorithm",
+      "label": "Algorithm",
+      "numbered": true,
+      "caption": "arg",
+      "fmKey": "algorithm"
+    },
+    "admonition": {
+      "kind": "adm",
+      "label": "Admonition",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "attention": {
+      "kind": "adm",
+      "label": "Attention",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "caution": {
+      "kind": "adm",
+      "label": "Caution",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "danger": {
+      "kind": "adm",
+      "label": "Danger",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "error": {
+      "kind": "adm",
+      "label": "Error",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "hint": {
+      "kind": "adm",
+      "label": "Hint",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "important": {
+      "kind": "adm",
+      "label": "Important",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "note": {
+      "kind": "note",
+      "label": "Note",
+      "numbered": true,
+      "caption": "arg"
+    },
+    "seealso": {
+      "kind": "adm",
+      "label": "See also",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "tip": {
+      "kind": "adm",
+      "label": "Tip",
+      "numbered": false,
+      "caption": "arg"
+    },
+    "warning": {
+      "kind": "adm",
+      "label": "Warning",
+      "numbered": true,
+      "caption": "arg"
+    }
+  }
+}

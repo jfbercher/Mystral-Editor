@@ -690,9 +690,17 @@ export function attachSlideView(
     const share = navStripShare();
     if (!(share > 0)) return false;
     const box = preview.getBoundingClientRect();
-    if (!(box.width > 0)) return false;
-    const where = (ev.clientX - box.left) / box.width;
-    return where < share || where > 1 - share;
+    if (!(box.width > 0) || !(box.height > 0)) return false;
+    const across = (ev.clientX - box.left) / box.width;
+    if (across < share || across > 1 - share) return true;
+    // And the top, where a deck that asked for four zones put the panorama.
+    // Writing is on by default with a mouse, so the band that opens the
+    // panorama was taking ink instead of opening it -- the click being eaten
+    // by the stroke it had just laid. A deck that asked for that control has
+    // already decided the top is a control; only the strip is reserved, not
+    // the whole band, so a title can still be written over.
+    if (getSettings()?.tapFull !== true) return false;
+    return (ev.clientY - box.top) / box.height < share;
   };
 
   const ink = createSlideInk(preview, getSettings, {
@@ -1226,6 +1234,19 @@ export function attachSlideView(
 
   const startPresenting = (from = slideInView()) => {
     presenting = true;
+    // The keyboard, taken back from whoever was typing.
+    //
+    // The keys are read on the document, but the first reader wins: a code
+    // editor with the focus consumes an arrow and a space bar before this
+    // view is asked, and the guard above -- "already dealt with by whoever
+    // had the focus" -- then declines them, exactly as it should. Starting a
+    // talk by clicking the button moved the focus by itself and hid this;
+    // starting one from a link left the caret in the editor, and a
+    // projection answered `q` and nothing else. The pane takes the focus, so
+    // the deck is what the keyboard is talking to.
+    document.activeElement?.blur?.();
+    preview.setAttribute("tabindex", "-1");
+    preview.focus?.({ preventScroll: true });
     // Only when the deck asked for it; see startProbe.
     startProbe();
     startPenButton();
@@ -1261,6 +1282,8 @@ export function attachSlideView(
     // strokes themselves stay on their slides, so stepping out of the talk
     // and back in does not cost what was written.
     useTool("none");
+    // Not a focus stop any more: the pane took it for the talk's keyboard.
+    preview.removeAttribute("tabindex");
     nameAnnotatedSlides();
     // And written down, here rather than on a timer: a talk is left by a
     // double tap in a corner, and what was drawn a second earlier has to

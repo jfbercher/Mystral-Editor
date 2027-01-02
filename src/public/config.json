@@ -1,23 +1,57 @@
 {
   "editorMode": "Inline",
-  "autoSaveEnabled": true,
   "suspendAfterMs": 3600000,
   "checkIntervalMs": 300000,
+  "pastedImagesDir": "pasted-images",
+  "autoSaveEnabled": true,
   "autosaveIntervalMs": 60000,
+  "foldFrontmatterOnOpen": true,
   "recentFilesMax": 10,
   "defaultFileName": "Untitled.md",
-  "topbarScale": 0.9,
   "fallbackImage": "https://upload.wikimedia.org/wikipedia/commons/a/a3/Image-not-found.png",
+  "docsUrl": "https://mystral-studio.readthedocs.io/en/latest/",
+  "sectionTitles": {
+    "footnotes": "Footnotes",
+    "bibliography": "Bibliography"
+  },
   "shortcuts": {
     "save": "Mod-Shift-s",
     "open": "Mod-Shift-o",
     "newTab": "Mod-Shift-e",
+    "joinLines": "Mod-Shift-j",
+    "bookmarkToggle": "Mod-Shift-b",
+    "bookmarkNext": "Mod-Shift-n",
+    "bookmarkPrevious": "Mod-Alt-n",
+    "modeHelp": "Mod-Shift-h",
+    "modeSource": "",
+    "modeSite": "",
     "modeDual": "Mod-Shift-d",
     "modePreview": "Mod-Shift-p",
     "modeInline": "Mod-Shift-l",
     "modeSlides": "Mod-Shift-m"
   },
+  "editorPadding": "0 20px",
+  "captionFontSize": "0.9em",
+  "textSizes": {
+    "tiny": 0.5,
+    "scriptsize": 0.7,
+    "footnotesize": 0.8,
+    "small": 0.9,
+    "normalsize": 1,
+    "large": 1.2,
+    "Large": 1.44,
+    "LARGE": 1.73,
+    "huge": 2.07,
+    "Huge": 2.49
+  },
+  "topbarScale": 0.9,
+  "statusBar": true,
+  "spellcheck": {
+    "language": "en_US"
+  },
   "pyodide": {
+    "offline": "auto",
+    "offlinePackages": [],
     "resetCwdOnRun": false,
     "figureWidth": "",
     "exportImageScale": 2,
@@ -30,15 +64,81 @@
       "clearAll": "",
       "restart": "",
       "deleteCell": "",
-      "editSource": ""
+      "editSource": "",
+      "toggleInput": "",
+      "splitCell": "Mod-Shift--"
     }
   },
+  "slides": {
+    "width": 1280,
+    "height": 720,
+    "fontSize": 28,
+    "ruled": 0,
+    "ink": {
+      "color": "#e03131",
+      "width": 4,
+      "pen": true,
+      "touch": false,
+      "margin": 0.05,
+      "fit": 0.6,
+      "palmSize": 90,
+      "palette": [
+        "#e03131",
+        "#1971c2",
+        "#2f9e44",
+        "#f08c00",
+        "#212529",
+        "#f8f9fa"
+      ],
+      "widths": [
+        2,
+        4,
+        9
+      ],
+      "button": true,
+      "smooth": 0.45
+    },
+    "inkDebug": false,
+    "padding": "48px 56px",
+    "slideTop": 0,
+    "captionFontSize": "",
+    "tapZones": {
+      "who": "touch",
+      "how": "four"
+    },
+    "header": "",
+    "footer": "",
+    "laserColor": "#ff3b30",
+    "laserWidth": 10,
+    "laserFade": 1500,
+    "laserKey": "Shift",
+    "laserGlow": 1.6,
+    "duration": 0,
+    "headerStyle": "",
+    "footerStyle": "",
+    "background": "",
+    "progress": true,
+    "progressColor": "",
+    "verticalAlign": "top",
+    "cellFontSize": 18,
+    "cutAtHeading": 0,
+    "marker": "both",
+    "transition": "slide"
+  },
+  "jupyter": {
+    "command": "jupyter",
+    "searchPaths": []
+  },
   "export": {
-    "mystPath": "/opt/homebrew/bin/myst",
+    "mystPath": "myst",
+    "beamerScale": 1,
+    "beamerVspace": false,
     "nodePath": "/opt/homebrew/bin/node",
     "pdfViaTex": true,
     "pdfCommand": "latexmk -f {engine} -synctex=1 -interaction=batchmode -file-line-error -latexoption=\"-shell-escape\" {file}",
+    "latexPath": "/opt/local/bin/latexmk",
     "postProcessTex": true,
+    "shortCaptions": false,
     "admonitionColors": {
       "attention": "B5762A",
       "caution": "B5762A",
@@ -56,12 +156,12 @@
       "titleLink": "CFE8FF"
     },
     "sitePort": 3000,
+    "siteContentPort": 3100,
     "templates": {
       "pdf": "",
       "docx": "",
       "tex": ""
-    },
-    "latexPath": "/opt/local/bin/latexmk"
+    }
   },
   "data_directives": {
     "figure": {
@@ -104,6 +204,12 @@
       "kind": "eq",
       "label": "Equation",
       "numbered": true
+    },
+    "code-cell": {
+      "kind": "code",
+      "label": "Code",
+      "numbered": false,
+      "caption": "option"
     },
     "exercise": {
       "kind": "exercise",

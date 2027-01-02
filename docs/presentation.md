@@ -711,9 +711,9 @@ For  **Web / dev server** — put both files in `src/public/`. Vite copies them 
 For *Tauri desktop apps*:
 | Platform | Path (`appConfigDir`) |
 |---|---|
-| macOS | `~/Library/Application Support/MystralEditor/` |
-| Linux | `~/.config/MystralEditor/` |
-| Windows | `%APPDATA%\MystralEditor\` |
+| macOS | `~/Library/Application Support/MystralStudio/` |
+| Linux | `~/.config/MystralStudio/` |
+| Windows | `%APPDATA%\MystralStudio\` |
 
 ## Getting Started
 

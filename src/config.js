@@ -99,10 +99,10 @@ async function loadConfigWeb() {
 // ---------------------------------------------------------------------------
 // Tauri loader — reads files from the OS app-config directory via the fs plugin.
 //
-// Platform locations (identifier = "MystralEditor"):
-//   macOS   ~/Library/Application Support/MystralEditor/
-//   Linux   ~/.config/MystralEditor/
-//   Windows %APPDATA%\MystralEditor\
+// Platform locations (identifier = "MystralStudio"):
+//   macOS   ~/Library/Application Support/MystralStudio/
+//   Linux   ~/.config/MystralStudio/
+//   Windows %APPDATA%\MystralStudio\
 //
 // Place config.json and/or custom.css there to customise the app.
 // ---------------------------------------------------------------------------
