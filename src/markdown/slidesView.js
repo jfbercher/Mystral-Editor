@@ -2166,6 +2166,19 @@ export function attachSlideView(
   present.title = "Present from the slide in view (Escape to leave)";
   present.textContent = "▶";
   present.addEventListener("click", () => startPresenting());
+  /**
+   * The same button, pressed from elsewhere.
+   *
+   * An address can ask for a projection -- a link that hands a course out
+   * and opens it already on the screen -- and what asks is the editor, which
+   * has the pane but not this view's insides. An event on the pane is the
+   * whole of the interface: nothing of the view leaks, and a deck that is
+   * already being shown is left alone rather than restarted.
+   */
+  const onAskedToPresent = () => {
+    if (!presenting) startPresenting();
+  };
+  preview.addEventListener("myst-present", onAskedToPresent);
   // First, not last: the pane scrolls, and a control appended after every
   // slide sits at the far end of that scroll rather than in the corner.
   preview.insertBefore(present, preview.firstChild);
@@ -2297,6 +2310,7 @@ export function attachSlideView(
     figureZoom.destroy();
     document.removeEventListener("keydown", onKey);
     preview.removeEventListener("mouseover", onHover);
+    preview.removeEventListener("myst-present", onAskedToPresent);
     preview.classList.remove("panorama");
     preview.style.removeProperty("--pano-cols");
     preview.style.removeProperty("--pano-scale");

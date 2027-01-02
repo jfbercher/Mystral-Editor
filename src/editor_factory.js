@@ -693,8 +693,28 @@ export function mountEditor(mnt_options) {
               // looks broken.
               const alias = { dual: "Both", deck: "Slides", slideshow: "Slides", toc: "Outline", src: "Source" };
               const asked = String(modeParam).trim().toLowerCase();
-              const wanted = alias[asked] ?? RESTORABLE_MODES.find((m) => m.toLowerCase() === asked);
+              // A projection is the slide view and then the talk itself: the
+              // link a class is given opens the deck on the screen rather
+              // than in the editor. True fullscreen is not asked for here --
+              // a browser grants it to a gesture and not to an address --
+              // but the pane covers the window all the same, which is what
+              // the projection was built to survive.
+              const projecting = ["present", "presentation", "projection", "projector", "show"].includes(asked);
+              const wanted = projecting ? "Slides" : (alias[asked] ?? RESTORABLE_MODES.find((m) => m.toLowerCase() === asked));
               if (wanted) state.options.mode.value = wanted;
+              if (projecting) {
+                // The view attaches when the mode takes, and it has slides
+                // to show only once the document has rendered. Asked for
+                // until it can be heard, and given up on rather than left
+                // asking: four seconds is a document that is not coming.
+                const askToPresent = (tries = 0) => {
+                  const pane = state.text.preview.value;
+                  if (pane?.querySelector("html-chunk")) return void pane.dispatchEvent(new CustomEvent("myst-present"));
+                  if (tries < 40) setTimeout(() => askToPresent(tries + 1), 100);
+                  else console.warn("[mode] the address asked for a projection, but no slide was ready to show.");
+                };
+                askToPresent();
+              }
               else console.warn(`[mode] the address asks for "${modeParam}", which is not a view: ${RESTORABLE_MODES.join(", ")}.`);
             }
             const bundleParam = urlParams.get("bundle");
