@@ -11,8 +11,6 @@ Sponsor:
 
 More than just an editor, Mystral Studio provides an integrated environment for **computational and reproducible research**, with executable code cells powered by Pyodide or a local Jupyter kernel. It also supports the creation and delivery of **slide presentations**, including live annotations made with a stylus or mouse.
 
-[Mystral Studio](https://github.com/jfbercher/Mystral-Studio) begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor built on the [MyST Markdown](https://myst-parser.readthedocs.io/) syntax. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications, Mystral Studio uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
-
 
 ---
 👉🏼 📑 **[Mystral Documentation available at readthedocs](https://mystral-studio.readthedocs.io/en/latest/)**.
@@ -23,6 +21,7 @@ More than just an editor, Mystral Studio provides an integrated environment for 
 https://github.com/user-attachments/assets/7874cf0e-c6ce-4fe6-a1e6-d21c0d61cf80
 
 
+[Mystral Studio](https://github.com/jfbercher/Mystral-Studio) begun as a fork of [Myst-Editor](https://github.com/antmicro/myst-editor/) by Antmicro, a web Markdown editor built on the [MyST Markdown](https://myst-parser.readthedocs.io/) syntax. Where Myst-Editor is designed as an embeddable Preact component for collaborative editing in web applications, Mystral Studio uses it as an infrastructure to build a full-featured scientific authoring tool for local use, while keeping all of Myst-Editor's strengths. Beyond the editor itself, MyST is backed by the [MySTmd ecosystem](https://mystmd.org/): a set of open-source tools that can compile the same source files into polished LaTeX manuscripts and PDF output, Word documents, and entire documentation websites (via Jupyter Book or the MyST site builder). 
 
 ## What distinguishes Mystral
 
