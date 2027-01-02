@@ -150,7 +150,15 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
       // detail of how it travelled.
       options: async () => [
         ...(await tab.getRecentFileOptions(config.recentFilesMax, openFileHandleInTab)),
-        {
+        // A link, in the browser only. The application's pages come from
+        // inside itself, under an address no server has heard of, so no
+        // ordinary server answers a request from it -- a permissive one
+        // would, but a web folder is not permissive, and an entry kept for
+        // the rare case fails in the common one. Hidden rather than shown
+        // and refused, which is how the export menu is handled too. It
+        // comes back the day the request goes through the application's own
+        // code rather than through its pages; see the backlog.
+        !isTauri && {
           id: "open-bundle-url",
           text: "🌐 Open a parcel from a link…",
           action: async () => {
@@ -190,7 +198,7 @@ export function makeButtons(tab, getAllEditorIds, updateTabLabel, openFileHandle
             }
           },
         },
-      ],
+      ].filter(Boolean),
     },
     {
       text: h("span", { style: "font-size:1.5em" }, "📄"),
